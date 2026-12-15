@@ -38,4 +38,4 @@ ENV HOME=/app \
 EXPOSE 7860
 
 # Single worker + 4 threads avoids duplicating TensorFlow weights in memory
-CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-7860} --workers 1 --threads 4 --timeout 120"]
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "app:app"]
