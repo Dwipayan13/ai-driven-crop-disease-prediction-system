@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 780" width="100%" height="100%">
+  <defs>
+    <!-- Background Grid -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.7" opacity="0.4"/>
+    </pattern>
+    
+    <!-- Arrow Markers -->
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c084fc" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#34d399" />
+    </marker>
+
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="3" dy="4" stdDeviation="3.5" flood-color="#020617" flood-opacity="0.65" />
+    </filter>
+
+    <!-- Gradients -->
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="analyzer-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="1000" height="780" fill="#0f172a" />
+  <rect width="1000" height="780" fill="url(#grid)" />
+
+  <!-- Title Header -->
+  <rect x="0" y="0" width="1000" height="70" fill="url(#header-grad)" />
+  <text x="30" y="42" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="bold">
+    AI Crop Disease Prediction System
+  </text>
+  <text x="970" y="42" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" text-anchor="end">
+    HEURISTIC ENGINE DECISION FLOW
+  </text>
+  <line x1="0" y1="70" x2="1000" y2="70" stroke="#1e293b" stroke-width="2" />
+
+  <!-- ==================== INPUT ==================== -->
+  <g filter="url(#shadow)" transform="translate(380, 90)">
+    <rect width="240" height="55" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+    <text x="120" y="25" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle">Input Image &amp; Crop Selection</text>
+    <text x="120" y="42" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" text-anchor="middle">img_array + original_plant_type</text>
+  </g>
+
+  <!-- Flow down to Analyzer -->
+  <line x1="500" y1="145" x2="500" y2="185" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow-sky)" />
+
+  <!-- ==================== CHARACTERISTIC ANALYZER ==================== -->
+  <g filter="url(#shadow)" transform="translate(150, 185)">
+    <rect width="700" height="135" rx="8" fill="url(#analyzer-grad)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" />
+    <rect x="15" y="-10" width="200" height="20" rx="10" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1" />
+    <text x="115" y="4" fill="#e0f2fe" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">IMAGE CHARACTERISTIC ANALYZER</text>
+
+    <!-- Sub-unit 1: Color Profile -->
+    <g transform="translate(30, 30)">
+      <rect width="190" height="80" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
+      <rect width="190" height="22" rx="4" fill="#0f172a" />
+      <text x="95" y="15" fill="#38bdf8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">Color Profile</text>
+      <text x="15" y="42" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Red Ratio (R/Total)</text>
+      <text x="15" y="58" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Green Ratio (G/Total)</text>
+      <text x="15" y="74" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Blue Ratio (B/Total)</text>
+    </g>
+
+    <!-- Sub-unit 2: HSV Profile -->
+    <g transform="translate(255, 30)">
+      <rect width="190" height="80" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
+      <rect width="190" height="22" rx="4" fill="#0f172a" />
+      <text x="95" y="15" fill="#38bdf8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">HSV Profile</text>
+      <text x="15" y="42" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Mean Hue (Color tone)</text>
+      <text x="15" y="58" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Mean Saturation (Purity)</text>
+      <text x="15" y="74" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Mean Value (Brightness)</text>
+    </g>
+
+    <!-- Sub-unit 3: Texture Profile -->
+    <g transform="translate(480, 30)">
+      <rect width="190" height="80" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
+      <rect width="190" height="22" rx="4" fill="#0f172a" />
+      <text x="95" y="15" fill="#38bdf8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">Texture &amp; Edge Profile</text>
+      <text x="15" y="42" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Grayscale Variance</text>
+      <text x="15" y="58" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Canny Edge Density</text>
+      <text x="15" y="74" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Variance boundaries</text>
+    </g>
+  </g>
+
+  <!-- Flow down to Decision 1 -->
+  <line x1="500" y1="320" x2="500" y2="360" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow-sky)" />
+
+  <!-- ==================== DECISION 1: Plant Type Valid? ==================== -->
+  <g filter="url(#shadow)" transform="translate(400, 360)">
+    <polygon points="100,0 200,45 100,90 0,45" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5" />
+    <text x="100" y="42" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">Is Selected Plant</text>
+    <text x="100" y="56" fill="#fbbf24" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">Type Recognized?</text>
+  </g>
+
+  <!-- YES Path (Left) -->
+  <path d="M 400 405 L 240 405 L 240 460" fill="none" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrow-emerald)" />
+  <text x="320" y="396" fill="#22c55e" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">YES</text>
+
+  <!-- NO Path (Right) -->
+  <path d="M 600 405 L 760 405 L 760 460" fill="none" stroke="#ef4444" stroke-width="1.8" marker-end="url(#arrow-sky)" />
+  <text x="680" y="396" fill="#ef4444" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">NO / NONE</text>
+
+  <!-- ==================== YES BRANCH: Plant Specific Prediction ==================== -->
+  <g filter="url(#shadow)" transform="translate(90, 460)">
+    <rect width="300" height="120" rx="6" fill="#1e1b4b" stroke="#c084fc" stroke-width="1.5" />
+    <rect width="300" height="24" rx="6" fill="#0f172a" />
+    <text x="150" y="16" fill="#c084fc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle">Plant-Specific Rules Evaluator</text>
+    <text x="15" y="42" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Load rules for specific crop (Apple, Corn, Grape, etc.)</text>
+    <text x="15" y="58" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Calculate match scores (Healthy vs. Disease profiles)</text>
+    <text x="15" y="74" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Boost confidence factor using plant type cues</text>
+    <text x="15" y="90" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Flag validation (validate_plant_type check)</text>
+    <text x="15" y="106" fill="#34d399" font-family="'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600">Method: plant_specific</text>
+  </g>
+
+  <!-- ==================== NO BRANCH: Predict General ==================== -->
+  <g filter="url(#shadow)" transform="translate(610, 460)">
+    <rect width="300" height="120" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+    <rect width="300" height="24" rx="6" fill="#0f172a" />
+    <text x="150" y="16" fill="#38bdf8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle">General Rules / Typo Resolver</text>
+    <text x="15" y="42" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Map plant type variations (apples -&gt; Apple, maize -&gt; Corn)</text>
+    <text x="15" y="58" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• If unrecognized: scan analyzer profiles to suggest crop</text>
+    <text x="15" y="74" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• If suggested crop found: run plant-specific rules</text>
+    <text x="15" y="90" fill="#38bdf8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Else: Fallback to General Similarity prediction</text>
+    <text x="15" y="106" fill="#fbbf24" font-family="'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600">Methods: suggested_plant / general_similarity / fallback</text>
+  </g>
+
+  <!-- Flow from Yes Branch to output -->
+  <path d="M 240 580 L 240 640 L 400 640" fill="none" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrow-emerald)" />
+
+  <!-- Flow from No Branch to output -->
+  <path d="M 760 580 L 760 640 L 600 640" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrow-sky)" />
+
+  <!-- ==================== DECISION 2: OUTPUT MATRIX ==================== -->
+  <g filter="url(#shadow)" transform="translate(400, 615)">
+    <rect width="200" height="50" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="2" />
+    <text x="100" y="24" fill="#34d399" font-family="'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Prediction Builder</text>
+    <text x="100" y="40" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10" text-anchor="middle">Aggregate decisions &amp; outputs</text>
+  </g>
+
+  <!-- Flow down to final output -->
+  <line x1="500" y1="665" x2="500" y2="695" fill="none" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)" />
+
+  <!-- ==================== FINAL RESULT ==================== -->
+  <g filter="url(#shadow)" transform="translate(250, 695)">
+    <rect width="500" height="65" rx="6" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+    <rect width="500" height="6" fill="#34d399" rx="3" />
+    <text x="250" y="28" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="bold" text-anchor="middle">Enriched Diagnosis JSON Response</text>
+    <text x="250" y="47" fill="#cbd5e1" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" text-anchor="middle">{ prediction, confidence, is_healthy, suggested_plant_type, plant_validation }</text>
+  </g>
+
+</svg>

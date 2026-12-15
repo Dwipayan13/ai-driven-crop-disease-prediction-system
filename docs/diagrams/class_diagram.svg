@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+  <defs>
+    <!-- Background Grid -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#334155" stroke-width="0.5" opacity="0.3"/>
+    </pattern>
+    <!-- Markers for Associations -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+    </marker>
+    <marker id="dependency" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="aggregation" viewBox="0 0 12 12" refX="0" refY="6" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 6 L 6 12 L 12 6 L 6 0 z" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+    </marker>
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#020617" flood-opacity="0.5" />
+    </filter>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="1200" height="800" fill="#0f172a" />
+  <rect width="1200" height="800" fill="url(#grid)" />
+
+  <!-- Title -->
+  <text x="600" y="35" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">
+    SYSTEM CLASS DIAGRAM
+  </text>
+  <text x="600" y="57" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="14" text-anchor="middle">
+    Object-Oriented Architecture &amp; Relationships
+  </text>
+
+  <!-- Association / Dependency Lines -->
+  <!-- app.py -> DatabaseManager -->
+  <path d="M 500 210 L 500 260 L 190 260 L 190 300" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#dependency)" />
+  <!-- app.py -> ExternalDatabaseManager -->
+  <path d="M 570 210 L 570 275 L 500 275 L 500 300" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#dependency)" />
+  <!-- app.py -> ImageSaver -->
+  <path d="M 470 210 L 470 240 L 20 240 L 20 650 L 50 650" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#dependency)" />
+  <!-- app.py -> ImprovedPredictor -->
+  <path d="M 690 210 L 690 260 L 1020 260 L 1020 300" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#dependency)" />
+  <!-- app.py -> OptimizedSimilarityPredictor -->
+  <path d="M 720 210 L 720 240 L 1180 240 L 1180 650 L 1160 650" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#dependency)" />
+  <!-- ExternalDatabaseManager -> DatabaseManager (Aggregation) -->
+  <line x1="360" y1="400" x2="330" y2="400" stroke="#38bdf8" stroke-width="1.5" marker-start="url(#aggregation)" marker-end="url(#arrow)" />
+
+  <!-- ================= CLASSES ================= -->
+
+  <!-- Class: app.py (Flask App Entry) -->
+  <g filter="url(#shadow)">
+    <rect x="450" y="80" width="300" height="130" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <rect x="450" y="80" width="300" height="32" rx="6" fill="#0369a1" stroke="#38bdf8" stroke-width="2" />
+    <text x="600" y="101" fill="#f8fafc" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" text-anchor="middle">app.py (Flask Controller)</text>
+    <!-- Attributes -->
+    <text x="460" y="130" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ model: tf.keras.Model</text>
+    <text x="460" y="145" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ class_names: list[str]</text>
+    <!-- Separation line -->
+    <line x1="450" y1="155" x2="750" y2="155" stroke="#475569" stroke-width="1" />
+    <!-- Methods -->
+    <text x="460" y="172" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ predict(): JSON</text>
+    <text x="460" y="187" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ analyze_image(): JSON</text>
+    <text x="460" y="202" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ submit_feedback(): JSON</text>
+  </g>
+
+  <!-- Class: DatabaseManager -->
+  <g filter="url(#shadow)">
+    <rect x="50" y="300" width="280" height="200" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <rect x="50" y="300" width="280" height="32" rx="6" fill="#1e3a8a" stroke="#38bdf8" stroke-width="2" />
+    <text x="190" y="321" fill="#f8fafc" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" text-anchor="middle">DatabaseManager</text>
+    <!-- Attributes -->
+    <text x="60" y="350" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ db_path: str = 'plant_diseases.db'</text>
+    <!-- Separation line -->
+    <line x1="50" y1="365" x2="330" y2="365" stroke="#475569" stroke-width="1" />
+    <!-- Methods -->
+    <text x="60" y="382" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ init_db(): void</text>
+    <text x="60" y="397" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ get_disease_info(name): dict</text>
+    <text x="60" y="412" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ add_disease_info(key, info, crop): bool</text>
+    <text x="60" y="427" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ populate_from_json(json_path): void</text>
+    <text x="60" y="442" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ populate_default_diseases(): void</text>
+  </g>
+
+  <!-- Class: ExternalDatabaseManager -->
+  <g filter="url(#shadow)">
+    <rect x="360" y="300" width="480" height="220" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <rect x="360" y="300" width="480" height="32" rx="6" fill="#1e3a8a" stroke="#38bdf8" stroke-width="2" />
+    <text x="600" y="321" fill="#f8fafc" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" text-anchor="middle">ExternalDatabaseManager</text>
+    <!-- Attributes -->
+    <text x="370" y="350" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ db_manager: DatabaseManager</text>
+    <!-- Separation line -->
+    <line x1="360" y1="365" x2="840" y2="365" stroke="#475569" stroke-width="1" />
+    <!-- Methods -->
+    <text x="370" y="382" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ export_to_json(output_path): bool</text>
+    <text x="370" y="397" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ import_from_json(json_path, update_existing): int</text>
+    <text x="370" y="412" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ export_to_csv(output_path): bool</text>
+    <text x="370" y="427" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ import_from_csv(csv_path, update_existing): int</text>
+    <text x="370" y="442" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ fetch_from_url(url, format): Optional[dict]</text>
+    <text x="370" y="457" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ import_from_url(url, format): int</text>
+    <text x="370" y="472" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ sync_with_external(url, format): dict</text>
+    <text x="370" y="487" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ get_database_stats(): dict</text>
+  </g>
+
+  <!-- Class: ImageSaver -->
+  <g filter="url(#shadow)">
+    <rect x="50" y="540" width="520" height="200" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <rect x="50" y="540" width="520" height="32" rx="6" fill="#065f46" stroke="#38bdf8" stroke-width="2" />
+    <text x="310" y="561" fill="#f8fafc" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" text-anchor="middle">ImageSaver</text>
+    <!-- Attributes -->
+    <text x="60" y="590" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ base_dir: str = 'data/train'</text>
+    <!-- Separation line -->
+    <line x1="50" y1="605" x2="570" y2="605" stroke="#475569" stroke-width="1" />
+    <!-- Methods -->
+    <text x="60" y="622" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ save_image_to_database(image, predicted_class, confidence, ...): dict</text>
+    <text x="60" y="637" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ save_image_from_array(img_array, predicted_class, confidence, ...): dict</text>
+    <text x="60" y="652" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ check_duplicate_image(image, predicted_class, threshold): bool</text>
+    <text x="60" y="667" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ calculate_image_hash(image): str</text>
+    <text x="60" y="682" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ get_image_count(predicted_class): int</text>
+    <text x="60" y="697" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ replace_existing_image(existing_path, new_image): bool</text>
+  </g>
+
+  <!-- Class: ImprovedPredictor -->
+  <g filter="url(#shadow)">
+    <rect x="880" y="300" width="280" height="210" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <rect x="880" y="300" width="280" height="32" rx="6" fill="#311042" stroke="#38bdf8" stroke-width="2" />
+    <text x="1020" y="321" fill="#f8fafc" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" text-anchor="middle">ImprovedPredictor</text>
+    <!-- Attributes -->
+    <text x="890" y="350" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ plant_specific_rules: dict</text>
+    <!-- Separation line -->
+    <line x1="880" y1="365" x2="1160" y2="365" stroke="#475569" stroke-width="1" />
+    <!-- Methods -->
+    <text x="890" y="382" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ load_plant_specific_rules(): dict</text>
+    <text x="890" y="397" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ predict_with_plant_type(img, plant): dict</text>
+    <text x="890" y="412" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ validate_plant_type(img, plant, analysis): dict</text>
+    <text x="890" y="427" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ analyze_image_characteristics(img): dict</text>
+    <text x="890" y="442" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ calculate_match_score(analysis, rules): float</text>
+    <text x="890" y="457" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ suggest_plant_type(img, analysis): dict</text>
+  </g>
+
+  <!-- Class: OptimizedSimilarityPredictor -->
+  <g filter="url(#shadow)">
+    <rect x="620" y="540" width="540" height="200" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <rect x="620" y="540" width="540" height="32" rx="6" fill="#311042" stroke="#38bdf8" stroke-width="2" />
+    <text x="890" y="561" fill="#f8fafc" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" text-anchor="middle">OptimizedSimilarityPredictor</text>
+    <!-- Attributes -->
+    <text x="630" y="590" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ feature_database: dict</text>
+    <text x="630" y="605" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ image_info: dict</text>
+    <text x="630" y="620" fill="#cbd5e1" font-family="'Courier New', Courier, monospace" font-size="11">+ model: tf.keras.Model (MobileNetV2)</text>
+    <!-- Separation line -->
+    <line x1="620" y1="630" x2="1160" y2="630" stroke="#475569" stroke-width="1" />
+    <!-- Methods -->
+    <text x="630" y="647" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ load_model(): void</text>
+    <text x="630" y="662" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ extract_features(image_array): np.ndarray</text>
+    <text x="630" y="677" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ find_most_similar(query_image): dict</text>
+    <text x="630" y="692" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ predict_from_similarity(image_array, plant_type): dict</text>
+    <text x="630" y="707" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ create_database(dataset_dir, supported_crops, ...): void</text>
+    <text x="630" y="722" fill="#e2e8f0" font-family="'Courier New', Courier, monospace" font-size="11">+ add_image_to_database(image_path, plant, disease): void</text>
+  </g>
+
+</svg>

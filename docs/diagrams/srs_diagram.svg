@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="100%" height="100%">
+  <defs>
+    <!-- Background Grid -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#334155" stroke-width="0.5" opacity="0.3"/>
+    </pattern>
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#020617" flood-opacity="0.5" />
+    </filter>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="1000" height="700" fill="#0f172a" />
+  <rect width="1000" height="700" fill="url(#grid)" />
+
+  <!-- Diagram Title -->
+  <text x="500" y="40" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">
+    AI CROP DISEASE PREDICTION SYSTEM
+  </text>
+  <text x="500" y="62" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="14" text-anchor="middle">
+    Software Requirements Specification (SRS) - Use Case Diagram
+  </text>
+
+  <!-- System Boundary Box -->
+  <rect x="220" y="90" width="560" height="560" rx="15" fill="#1e293b" stroke="#475569" stroke-width="2" filter="url(#shadow)" />
+  <text x="240" y="120" fill="#38bdf8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="14" font-weight="bold" letter-spacing="1">
+    SYSTEM BOUNDARY
+  </text>
+
+  <!-- Actor 1: Farmer / Grower (Left) -->
+  <!-- Head -->
+  <circle cx="100" cy="270" r="22" fill="#1e293b" stroke="#38bdf8" stroke-width="3" filter="url(#shadow)" />
+  <path d="M 94 265 A 6 6 0 0 0 106 265" fill="none" stroke="#38bdf8" stroke-width="2" /> <!-- Smile -->
+  <circle cx="93" cy="261" r="2" fill="#38bdf8" />
+  <circle cx="107" cy="261" r="2" fill="#38bdf8" />
+  <!-- Body & Limbs -->
+  <line x1="100" y1="292" x2="100" y2="360" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+  <line x1="65" y1="320" x2="135" y2="320" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+  <line x1="100" y1="360" x2="75" y2="440" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+  <line x1="100" y1="360" x2="125" y2="440" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+  <!-- Label -->
+  <rect x="20" y="455" width="160" height="35" rx="8" fill="#0c4a6e" stroke="#0284c7" stroke-width="1.5" />
+  <text x="100" y="477" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">
+    Farmer / Grower
+  </text>
+
+  <!-- Actor 2: System Admin (Right) -->
+  <!-- Head -->
+  <circle cx="900" cy="270" r="22" fill="#1e293b" stroke="#a78bfa" stroke-width="3" filter="url(#shadow)" />
+  <path d="M 894 265 A 6 6 0 0 0 906 265" fill="none" stroke="#a78bfa" stroke-width="2" /> <!-- Smile -->
+  <circle cx="893" cy="261" r="2" fill="#a78bfa" />
+  <circle cx="907" cy="261" r="2" fill="#a78bfa" />
+  <!-- Body & Limbs -->
+  <line x1="900" y1="292" x2="900" y2="360" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" />
+  <line x1="865" y1="320" x2="935" y2="320" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" />
+  <line x1="900" y1="360" x2="875" y2="440" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" />
+  <line x1="900" y1="360" x2="925" y2="440" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" />
+  <!-- Label -->
+  <rect x="820" y="455" width="160" height="35" rx="8" fill="#4c1d95" stroke="#7c3aed" stroke-width="1.5" />
+  <text x="900" y="477" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">
+    System Admin
+  </text>
+
+  <!-- Use Case Nodes & Connections -->
+
+  <!-- UC1: Upload Crop Photo & Select Plant Type -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="150" rx="200" ry="28" fill="#334155" stroke="#38bdf8" stroke-width="2" />
+    <text x="500" y="154" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      Upload Leaf Photo &amp; Select Plant Type
+    </text>
+  </g>
+  <line x1="135" y1="320" x2="310" y2="165" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+
+  <!-- UC2: View AI Diagnosis & Confidence -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="220" rx="200" ry="28" fill="#334155" stroke="#38bdf8" stroke-width="2" />
+    <text x="500" y="224" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      View AI Diagnosis &amp; Confidence Score
+    </text>
+  </g>
+  <line x1="135" y1="320" x2="305" y2="230" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+
+  <!-- UC3: Access Prevention & Treatment Guides -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="290" rx="200" ry="28" fill="#334155" stroke="#38bdf8" stroke-width="2" />
+    <text x="500" y="294" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      Access Symptoms &amp; Treatment Actions
+    </text>
+  </g>
+  <line x1="135" y1="320" x2="302" y2="295" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+
+  <!-- UC4: Submit Feedback & Save Image -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="360" rx="200" ry="28" fill="#334155" stroke="#0ea5e9" stroke-width="2" />
+    <text x="500" y="364" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      Submit Feedback &amp; Save Sample Image
+    </text>
+  </g>
+  <line x1="135" y1="320" x2="302" y2="355" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+  <line x1="865" y1="320" x2="698" y2="355" stroke="#a78bfa" stroke-width="1.5" opacity="0.75" />
+
+  <!-- UC5: Sync & Manage Database -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="430" rx="200" ry="28" fill="#334155" stroke="#a78bfa" stroke-width="2" />
+    <text x="500" y="434" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      Import / Export &amp; Sync SQLite Database
+    </text>
+  </g>
+  <line x1="865" y1="320" x2="695" y2="420" stroke="#a78bfa" stroke-width="1.5" opacity="0.75" />
+
+  <!-- UC6: Monitor System Diagnostics -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="500" rx="200" ry="28" fill="#334155" stroke="#a78bfa" stroke-width="2" />
+    <text x="500" y="504" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      View Statistics &amp; System Health
+    </text>
+  </g>
+  <line x1="865" y1="320" x2="690" y2="485" stroke="#a78bfa" stroke-width="1.5" opacity="0.75" />
+
+  <!-- UC7: Update Feature Database -->
+  <g filter="url(#shadow)">
+    <ellipse cx="500" cy="570" rx="200" ry="28" fill="#334155" stroke="#a78bfa" stroke-width="2" />
+    <text x="500" y="574" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      Recalculate Feature Similarity DB
+    </text>
+  </g>
+  <line x1="865" y1="320" x2="685" y2="550" stroke="#a78bfa" stroke-width="1.5" opacity="0.75" />
+
+</svg>

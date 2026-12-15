@@ -1,0 +1,268 @@
+{
+    "Apple___Apple_scab": {
+        "name": "Apple Scab",
+        "description": "A fungal disease caused by Venturia inaequalis that affects apple trees, causing dark, scabby lesions on leaves and fruit.",
+        "symptoms": ["Dark, scabby lesions on leaves", "Corky, scabby spots on fruit", "Premature leaf drop", "Reduced fruit quality"],
+        "treatment": ["Apply fungicides in early spring", "Remove fallen leaves and debris", "Improve air circulation", "Use resistant varieties"],
+        "prevention": ["Plant resistant varieties", "Maintain good air circulation", "Remove infected plant material", "Apply preventive fungicides"]
+    },
+    "Apple___Black_rot": {
+        "name": "Apple Black Rot",
+        "description": "A fungal disease caused by Botryosphaeria obtusa that causes fruit rot and canker formation on apple trees.",
+        "symptoms": ["Brown, circular lesions on leaves", "Black, sunken cankers on branches", "Fruit rot with concentric rings", "Branch dieback"],
+        "treatment": ["Prune infected branches", "Apply fungicides", "Remove infected fruit", "Improve tree health"],
+        "prevention": ["Plant resistant varieties", "Maintain proper spacing", "Avoid overhead watering", "Regular pruning"]
+    },
+    "Apple___Cedar_apple_rust": {
+        "name": "Cedar Apple Rust",
+        "description": "A fungal disease that requires both apple and cedar trees to complete its life cycle.",
+        "symptoms": ["Yellow-orange spots on leaves", "Galls on cedar trees", "Premature leaf drop", "Reduced fruit quality"],
+        "treatment": ["Apply fungicides in spring", "Remove nearby cedar trees", "Improve air circulation", "Use resistant varieties"],
+        "prevention": ["Plant resistant varieties", "Remove cedar trees within 2 miles", "Apply preventive fungicides", "Improve air circulation"]
+    },
+    "Apple___healthy": {
+        "name": "Healthy Apple",
+        "description": "Your apple tree appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive fungicide applications"]
+    },
+    "Tomato___Bacterial_spot": {
+        "name": "Tomato Bacterial Spot",
+        "description": "A bacterial disease caused by Xanthomonas species that affects tomato plants.",
+        "symptoms": ["Small, dark spots on leaves", "Water-soaked lesions", "Yellowing around spots", "Fruit cracking"],
+        "treatment": ["Apply copper-based bactericides", "Remove infected plants", "Improve air circulation", "Avoid overhead watering"],
+        "prevention": ["Use disease-free seeds", "Crop rotation", "Proper spacing", "Avoid working when plants are wet"]
+    },
+    "Tomato___Early_blight": {
+        "name": "Tomato Early Blight",
+        "description": "A fungal disease caused by Alternaria solani that affects tomato plants, causing leaf spots and fruit rot.",
+        "symptoms": ["Brown spots with concentric rings on leaves", "Yellowing and wilting of lower leaves", "Fruit rot at the stem end", "Defoliation"],
+        "treatment": ["Apply copper-based fungicides", "Remove infected leaves", "Improve air circulation", "Mulch around plants"],
+        "prevention": ["Crop rotation", "Proper spacing", "Avoid overhead watering", "Use disease-free seeds"]
+    },
+    "Tomato___Late_blight": {
+        "name": "Tomato Late Blight",
+        "description": "A devastating fungal disease caused by Phytophthora infestans that can quickly destroy entire tomato crops.",
+        "symptoms": ["Water-soaked lesions on leaves", "White mold on undersides of leaves", "Dark, firm lesions on fruit", "Rapid plant death"],
+        "treatment": ["Apply fungicides immediately", "Remove and destroy infected plants", "Improve air circulation", "Avoid overhead watering"],
+        "prevention": ["Plant resistant varieties", "Proper spacing", "Crop rotation", "Avoid working in wet conditions"]
+    },
+    "Tomato___Leaf_Mold": {
+        "name": "Tomato Leaf Mold",
+        "description": "A fungal disease caused by Passalora fulva that affects tomato leaves in humid conditions.",
+        "symptoms": ["Yellow spots on upper leaf surfaces", "Gray mold on lower leaf surfaces", "Leaf curling", "Reduced fruit quality"],
+        "treatment": ["Apply fungicides", "Improve air circulation", "Reduce humidity", "Remove infected leaves"],
+        "prevention": ["Improve air circulation", "Reduce humidity", "Proper spacing", "Use resistant varieties"]
+    },
+    "Tomato___Septoria_leaf_spot": {
+        "name": "Tomato Septoria Leaf Spot",
+        "description": "A fungal disease caused by Septoria lycopersici that causes leaf spots and defoliation.",
+        "symptoms": ["Small, circular spots with dark borders", "Yellowing around spots", "Premature defoliation", "Reduced yield"],
+        "treatment": ["Apply fungicides", "Remove infected leaves", "Improve air circulation", "Avoid overhead watering"],
+        "prevention": ["Crop rotation", "Proper spacing", "Avoid overhead watering", "Use disease-free seeds"]
+    },
+    "Tomato___Spider_mites Two-spotted_spider_mite": {
+        "name": "Tomato Spider Mites",
+        "description": "A pest problem caused by two-spotted spider mites that feed on tomato plants.",
+        "symptoms": ["Fine webbing on leaves", "Yellow stippling on leaves", "Leaf curling", "Reduced plant vigor"],
+        "treatment": ["Apply miticides", "Increase humidity", "Remove heavily infested leaves", "Use beneficial insects"],
+        "prevention": ["Regular monitoring", "Maintain proper humidity", "Avoid over-fertilization", "Use beneficial insects"]
+    },
+    "Tomato___Target_Spot": {
+        "name": "Tomato Target Spot",
+        "description": "A fungal disease caused by Corynespora cassiicola that affects tomato leaves and fruit.",
+        "symptoms": ["Circular spots with target-like appearance", "Yellowing around spots", "Fruit lesions", "Defoliation"],
+        "treatment": ["Apply fungicides", "Remove infected plant material", "Improve air circulation", "Avoid overhead watering"],
+        "prevention": ["Crop rotation", "Proper spacing", "Avoid overhead watering", "Use resistant varieties"]
+    },
+    "Tomato___Tomato_Yellow_Leaf_Curl_Virus": {
+        "name": "Tomato Yellow Leaf Curl Virus",
+        "description": "A viral disease transmitted by whiteflies that causes severe stunting and leaf curling.",
+        "symptoms": ["Yellow, curled leaves", "Stunted growth", "Reduced fruit set", "Whitefly presence"],
+        "treatment": ["Control whiteflies", "Remove infected plants", "Use virus-free transplants", "Apply insecticides"],
+        "prevention": ["Control whiteflies", "Use virus-free transplants", "Plant resistant varieties", "Remove weed hosts"]
+    },
+    "Tomato___Tomato_mosaic_virus": {
+        "name": "Tomato Mosaic Virus",
+        "description": "A viral disease that causes mosaic patterns on leaves and reduces fruit quality.",
+        "symptoms": ["Mosaic patterns on leaves", "Stunted growth", "Distorted fruit", "Reduced yield"],
+        "treatment": ["Remove infected plants", "Control aphids", "Use virus-free transplants", "Disinfect tools"],
+        "prevention": ["Use virus-free transplants", "Control aphids", "Disinfect tools", "Remove weed hosts"]
+    },
+    "Tomato___healthy": {
+        "name": "Healthy Tomato",
+        "description": "Your tomato plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Potato___Early_blight": {
+        "name": "Potato Early Blight",
+        "description": "A fungal disease caused by Alternaria solani that affects potato plants, causing leaf spots and reducing yield.",
+        "symptoms": ["Brown spots with concentric rings", "Yellowing of leaves", "Premature defoliation", "Reduced tuber size"],
+        "treatment": ["Apply fungicides", "Remove infected foliage", "Improve air circulation", "Proper irrigation"],
+        "prevention": ["Crop rotation", "Use certified seed potatoes", "Proper spacing", "Avoid overhead watering"]
+    },
+    "Potato___Late_blight": {
+        "name": "Potato Late Blight",
+        "description": "A serious fungal disease caused by Phytophthora infestans that can cause complete crop loss in potatoes.",
+        "symptoms": ["Water-soaked lesions on leaves", "White mold on leaf undersides", "Dark lesions on tubers", "Rapid plant death"],
+        "treatment": ["Apply fungicides immediately", "Remove infected plants", "Improve drainage", "Harvest early if necessary"],
+        "prevention": ["Plant resistant varieties", "Crop rotation", "Proper spacing", "Avoid overhead watering"]
+    },
+    "Potato___healthy": {
+        "name": "Healthy Potato",
+        "description": "Your potato plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy tuber development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Corn___Cercospora_leaf_spot Gray_leaf_spot": {
+        "name": "Corn Gray Leaf Spot",
+        "description": "A fungal disease caused by Cercospora zeae-maydis that affects corn leaves.",
+        "symptoms": ["Rectangular, tan lesions on leaves", "Yellowing around lesions", "Premature leaf death", "Reduced yield"],
+        "treatment": ["Apply fungicides", "Improve air circulation", "Remove crop debris", "Use resistant varieties"],
+        "prevention": ["Crop rotation", "Use resistant varieties", "Proper spacing", "Remove crop debris"]
+    },
+    "Corn___Common_rust": {
+        "name": "Corn Common Rust",
+        "description": "A fungal disease caused by Puccinia sorghi that affects corn leaves.",
+        "symptoms": ["Orange-red pustules on leaves", "Yellowing around pustules", "Reduced photosynthesis", "Lower yield"],
+        "treatment": ["Apply fungicides", "Use resistant varieties", "Improve air circulation", "Remove crop debris"],
+        "prevention": ["Use resistant varieties", "Crop rotation", "Proper spacing", "Remove crop debris"]
+    },
+    "Corn___Northern_Leaf_Blight": {
+        "name": "Corn Northern Leaf Blight",
+        "description": "A fungal disease caused by Exserohilum turcicum that affects corn leaves.",
+        "symptoms": ["Long, elliptical lesions on leaves", "Gray-green lesions with dark borders", "Premature leaf death", "Reduced yield"],
+        "treatment": ["Apply fungicides", "Use resistant varieties", "Improve air circulation", "Remove crop debris"],
+        "prevention": ["Use resistant varieties", "Crop rotation", "Proper spacing", "Remove crop debris"]
+    },
+    "Corn___healthy": {
+        "name": "Healthy Corn",
+        "description": "Your corn plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy ear development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Grape___Black_rot": {
+        "name": "Grape Black Rot",
+        "description": "A fungal disease caused by Guignardia bidwellii that affects grape leaves and fruit.",
+        "symptoms": ["Brown spots on leaves", "Black, shriveled fruit", "Premature defoliation", "Reduced yield"],
+        "treatment": ["Apply fungicides", "Remove infected plant material", "Improve air circulation", "Prune properly"],
+        "prevention": ["Use resistant varieties", "Proper pruning", "Good air circulation", "Remove infected material"]
+    },
+    "Grape___Esca_(Black_Measles)": {
+        "name": "Grape Esca (Black Measles)",
+        "description": "A fungal disease that affects grape vines, causing wood decay and leaf symptoms.",
+        "symptoms": ["Tiger-stripe patterns on leaves", "Wood decay in trunk", "Reduced vigor", "Premature death"],
+        "treatment": ["Prune infected wood", "Apply fungicides", "Improve drainage", "Use resistant rootstocks"],
+        "prevention": ["Use resistant rootstocks", "Proper pruning", "Good drainage", "Avoid wounding"]
+    },
+    "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)": {
+        "name": "Grape Leaf Blight",
+        "description": "A fungal disease that causes leaf spots and defoliation in grape vines.",
+        "symptoms": ["Brown spots on leaves", "Yellowing around spots", "Premature defoliation", "Reduced fruit quality"],
+        "treatment": ["Apply fungicides", "Remove infected leaves", "Improve air circulation", "Prune properly"],
+        "prevention": ["Proper pruning", "Good air circulation", "Remove infected material", "Use resistant varieties"]
+    },
+    "Grape___healthy": {
+        "name": "Healthy Grape",
+        "description": "Your grape vine appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Blueberry___healthy": {
+        "name": "Healthy Blueberry",
+        "description": "Your blueberry plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Cherry___healthy": {
+        "name": "Healthy Cherry",
+        "description": "Your cherry tree appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Cherry___Powdery_mildew": {
+        "name": "Cherry Powdery Mildew",
+        "description": "A fungal disease that causes white, powdery growth on cherry leaves and fruit.",
+        "symptoms": ["White, powdery growth on leaves", "Distorted growth", "Reduced fruit quality", "Premature defoliation"],
+        "treatment": ["Apply fungicides", "Improve air circulation", "Remove infected material", "Use resistant varieties"],
+        "prevention": ["Use resistant varieties", "Good air circulation", "Proper spacing", "Avoid overhead watering"]
+    },
+    "Orange___Haunglongbing_(Citrus_greening)": {
+        "name": "Citrus Greening (Huanglongbing)",
+        "description": "A bacterial disease transmitted by psyllids that causes severe damage to citrus trees.",
+        "symptoms": ["Yellow, mottled leaves", "Small, misshapen fruit", "Bitter fruit taste", "Tree decline"],
+        "treatment": ["Control psyllids", "Remove infected trees", "Use disease-free plant material", "Apply antibiotics"],
+        "prevention": ["Control psyllids", "Use disease-free plant material", "Remove infected trees", "Plant resistant varieties"]
+    },
+    "Peach___Bacterial_spot": {
+        "name": "Peach Bacterial Spot",
+        "description": "A bacterial disease that affects peach leaves and fruit.",
+        "symptoms": ["Small, dark spots on leaves", "Water-soaked lesions", "Fruit cracking", "Reduced fruit quality"],
+        "treatment": ["Apply copper-based bactericides", "Remove infected material", "Improve air circulation", "Use resistant varieties"],
+        "prevention": ["Use resistant varieties", "Good air circulation", "Avoid overhead watering", "Remove infected material"]
+    },
+    "Peach___healthy": {
+        "name": "Healthy Peach",
+        "description": "Your peach tree appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Pepper,_bell___Bacterial_spot": {
+        "name": "Bell Pepper Bacterial Spot",
+        "description": "A bacterial disease that affects bell pepper plants.",
+        "symptoms": ["Small, dark spots on leaves", "Water-soaked lesions", "Fruit spots", "Reduced yield"],
+        "treatment": ["Apply copper-based bactericides", "Remove infected plants", "Improve air circulation", "Use resistant varieties"],
+        "prevention": ["Use disease-free seeds", "Crop rotation", "Proper spacing", "Avoid overhead watering"]
+    },
+    "Pepper,_bell___healthy": {
+        "name": "Healthy Bell Pepper",
+        "description": "Your bell pepper plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Raspberry___healthy": {
+        "name": "Healthy Raspberry",
+        "description": "Your raspberry plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Soybean___healthy": {
+        "name": "Healthy Soybean",
+        "description": "Your soybean plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy pod development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Squash___Powdery_mildew": {
+        "name": "Squash Powdery Mildew",
+        "description": "A fungal disease that causes white, powdery growth on squash leaves.",
+        "symptoms": ["White, powdery growth on leaves", "Yellowing of leaves", "Reduced fruit quality", "Premature defoliation"],
+        "treatment": ["Apply fungicides", "Improve air circulation", "Remove infected material", "Use resistant varieties"],
+        "prevention": ["Use resistant varieties", "Good air circulation", "Proper spacing", "Avoid overhead watering"]
+    },
+    "Strawberry___healthy": {
+        "name": "Healthy Strawberry",
+        "description": "Your strawberry plant appears to be healthy with no visible signs of disease.",
+        "symptoms": ["Green, vibrant leaves", "Normal growth patterns", "No spots or lesions", "Healthy fruit development"],
+        "treatment": ["Continue current care routine", "Monitor regularly", "Maintain proper nutrition", "Keep good air circulation"],
+        "prevention": ["Regular monitoring", "Proper nutrition", "Good air circulation", "Preventive treatments"]
+    },
+    "Strawberry___Leaf_scorch": {
+        "name": "Strawberry Leaf Scorch",
+        "description": "A fungal disease that causes leaf spots and defoliation in strawberry plants.",
+        "symptoms": ["Brown spots on leaves", "Yellowing around spots", "Premature defoliation", "Reduced fruit quality"],
+        "treatment": ["Apply fungicides", "Remove infected leaves", "Improve air circulation", "Use resistant varieties"],
+        "prevention": ["Use resistant varieties", "Good air circulation", "Proper spacing", "Remove infected material"]
+    }
+}

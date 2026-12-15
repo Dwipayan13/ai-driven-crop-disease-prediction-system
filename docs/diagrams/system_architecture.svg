@@ -1,0 +1,260 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 740" width="100%" height="100%">
+  <defs>
+    <!-- Background Grid -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.7" opacity="0.4"/>
+    </pattern>
+    
+    <!-- Arrow Markers -->
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#2dd4bf" />
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c084fc" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#34d399" />
+    </marker>
+
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="3" dy="5" stdDeviation="4" flood-color="#020617" flood-opacity="0.6" />
+    </filter>
+    
+    <!-- Linear Gradients -->
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    
+    <!-- Layer Badge Gradients -->
+    <linearGradient id="badge-client" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+    </linearGradient>
+    <linearGradient id="badge-app" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.02" />
+    </linearGradient>
+    <linearGradient id="badge-ai" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0.02" />
+    </linearGradient>
+    <linearGradient id="badge-data" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.02" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="740" fill="#0f172a" />
+  <rect width="1024" height="740" fill="url(#grid)" />
+
+  <!-- Title Header -->
+  <rect x="0" y="0" width="1024" height="70" fill="url(#header-grad)" />
+  <text x="30" y="42" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="bold">
+    AI Crop Disease Prediction System
+  </text>
+  <text x="994" y="42" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" text-anchor="end">
+    SYSTEM ARCHITECTURE
+  </text>
+  <line x1="0" y1="70" x2="1024" y2="70" stroke="#1e293b" stroke-width="2" />
+
+  <!-- ==================== LAYER 1: CLIENT LAYER ==================== -->
+  <!-- Layer Container -->
+  <rect x="20" y="90" width="984" height="110" rx="8" fill="url(#badge-client)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4" />
+  <rect x="35" y="105" width="110" height="24" rx="12" fill="#0c4a6e" stroke="#0284c7" stroke-width="1" />
+  <text x="90" y="121" fill="#e0f2fe" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">CLIENT / UI</text>
+
+  <!-- Node 1: Web Interface -->
+  <g filter="url(#shadow)" transform="translate(180, 105)">
+    <rect width="360" height="80" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+    <!-- Header -->
+    <rect width="360" height="26" rx="6" fill="#0f172a" />
+    <circle cx="15" cy="13" r="4" fill="#ef4444" />
+    <circle cx="27" cy="13" r="4" fill="#eab308" />
+    <circle cx="39" cy="13" r="4" fill="#22c55e" />
+    <text x="180" y="18" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Browser Dashboard</text>
+    <!-- Content -->
+    <text x="15" y="45" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">UI Layout:</text>
+    <text x="75" y="45" fill="#38bdf8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11">templates/index.html (Dashboard layout)</text>
+    <text x="15" y="65" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11">Styles:</text>
+    <text x="75" y="65" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11">static/css/ (Modern glassmorphic theme)</text>
+  </g>
+
+  <!-- Node 2: Client Controller -->
+  <g filter="url(#shadow)" transform="translate(580, 105)">
+    <rect width="360" height="80" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+    <!-- Header -->
+    <rect width="360" height="26" rx="6" fill="#0f172a" />
+    <text x="180" y="18" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">static/js/script.js</text>
+    <!-- Content -->
+    <text x="15" y="46" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11">• Image Drag &amp; Drop &amp; Validation Handlers</text>
+    <text x="15" y="64" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11">• REST API Fetch Requests (Inference / Feedback / Sync)</text>
+  </g>
+
+
+  <!-- ==================== LAYER 2: CONTROLLER / APPLICATION LAYER ==================== -->
+  <!-- Layer Container -->
+  <rect x="20" y="220" width="984" height="110" rx="8" fill="url(#badge-app)" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="4,4" />
+  <rect x="35" y="235" width="110" height="24" rx="12" fill="#0f766e" stroke="#0d9488" stroke-width="1" />
+  <text x="90" y="251" fill="#ccfbf1" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">ROUTING / APP</text>
+
+  <!-- Node 3: Flask Server -->
+  <g filter="url(#shadow)" transform="translate(180, 235)">
+    <rect width="760" height="80" rx="6" fill="#1e293b" stroke="#2dd4bf" stroke-width="1.5" />
+    <!-- Header -->
+    <rect width="760" height="26" rx="6" fill="#0f172a" />
+    <text x="25" y="18" fill="#2dd4bf" font-family="'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="bold">app.py</text>
+    <text x="380" y="18" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">Flask Web Server &amp; Gateway Controller</text>
+    <!-- Content -->
+    <text x="20" y="48" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="11">Routing Endpoints:</text>
+    <text x="130" y="48" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11"><tspan fill="#2dd4bf" font-weight="bold">GET / </tspan> - Render UI</text>
+    <text x="270" y="48" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11"><tspan fill="#2dd4bf" font-weight="bold">POST /predict</tspan> - Main Inference</text>
+    <text x="490" y="48" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11"><tspan fill="#2dd4bf" font-weight="bold">POST /analyze_image</tspan> - Check features</text>
+    
+    <text x="130" y="68" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11"><tspan fill="#2dd4bf" font-weight="bold">POST /submit_feedback</tspan> - Log verified case</text>
+    <text x="385" y="68" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="11"><tspan fill="#2dd4bf" font-weight="bold">GET /database_stats</tspan> - Admin summary</text>
+  </g>
+
+
+  <!-- ==================== LAYER 3: PREDICTION PIPELINE LAYER ==================== -->
+  <!-- Layer Container -->
+  <rect x="20" y="350" width="984" height="190" rx="8" fill="url(#badge-ai)" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="4,4" />
+  <rect x="35" y="365" width="110" height="24" rx="12" fill="#581c87" stroke="#7e22ce" stroke-width="1" />
+  <text x="90" y="381" fill="#f3e8ff" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">PREDICTION PIPELINE</text>
+
+  <!-- Sub-node A: Heuristics & Verification -->
+  <g filter="url(#shadow)" transform="translate(180, 365)">
+    <rect width="175" height="160" rx="6" fill="#1e293b" stroke="#c084fc" stroke-width="1.2" />
+    <rect width="175" height="26" rx="6" fill="#0f172a" />
+    <text x="87.5" y="17" fill="#c084fc" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">1. Leaf Heuristics Check</text>
+    <text x="10" y="45" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">improved_predictor.py</text>
+    <text x="10" y="65" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">Wrong Plant Detector:</text>
+    <text x="10" y="82" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Green/Red Ratio check</text>
+    <text x="10" y="99" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• HSV Hue range validation</text>
+    <text x="10" y="116" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Texture variance filter</text>
+    <text x="10" y="133" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Auto-suggest plant type</text>
+  </g>
+
+  <!-- Sub-node B: CNN Classifier -->
+  <g filter="url(#shadow)" transform="translate(375, 365)">
+    <rect width="175" height="160" rx="6" fill="#1e293b" stroke="#c084fc" stroke-width="1.2" />
+    <rect width="175" height="26" rx="6" fill="#0f172a" />
+    <text x="87.5" y="17" fill="#c084fc" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">2. CNN Classification</text>
+    <text x="10" y="45" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">models/ (TensorFlow)</text>
+    <text x="10" y="65" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">Model Architecture:</text>
+    <text x="10" y="82" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Input: 224x224 RGB</text>
+    <text x="10" y="99" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• 38 classes (crop+disease)</text>
+    <text x="10" y="116" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Softmax probabilities</text>
+    <text x="10" y="133" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Confidence scoring</text>
+  </g>
+
+  <!-- Sub-node C: Similarity Predictor -->
+  <g filter="url(#shadow)" transform="translate(570, 365)">
+    <rect width="175" height="160" rx="6" fill="#1e293b" stroke="#c084fc" stroke-width="1.2" />
+    <rect width="175" height="26" rx="6" fill="#0f172a" />
+    <text x="87.5" y="17" fill="#c084fc" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">3. Feature Similarity</text>
+    <text x="10" y="45" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">optimized_similarity.py</text>
+    <text x="10" y="65" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">K-NN Matching:</text>
+    <text x="10" y="82" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• MobileNetV2 embeddings</text>
+    <text x="10" y="99" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Cosine Similarity</text>
+    <text x="10" y="116" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Real-photo database</text>
+    <text x="10" y="133" fill="#a78bfa" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-style="italic">real_photo_features.pkl</text>
+  </g>
+
+  <!-- Sub-node D: External Vision AI -->
+  <g filter="url(#shadow)" transform="translate(765, 365)">
+    <rect width="175" height="160" rx="6" fill="#1e293b" stroke="#c084fc" stroke-width="1.2" />
+    <rect width="175" height="26" rx="6" fill="#0f172a" />
+    <text x="87.5" y="17" fill="#c084fc" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle">4. External Vision AI</text>
+    <text x="10" y="45" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">GPT-4o-mini Fallback</text>
+    <text x="10" y="65" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600">Trigger Conditions:</text>
+    <text x="10" y="82" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• CNN confidence low</text>
+    <text x="10" y="99" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Similarity score low</text>
+    <text x="10" y="116" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Second opinion JSON</text>
+    <text x="10" y="133" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Override active (env)</text>
+  </g>
+
+
+  <!-- ==================== LAYER 4: DATA & STORAGE LAYER ==================== -->
+  <!-- Layer Container -->
+  <rect x="20" y="560" width="984" height="150" rx="8" fill="url(#badge-data)" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,4" />
+  <rect x="35" y="575" width="110" height="24" rx="12" fill="#064e3b" stroke="#059669" stroke-width="1" />
+  <text x="90" y="591" fill="#d1fae5" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">DATA &amp; STORAGE</text>
+
+  <!-- Node 4: Database Manager -->
+  <g filter="url(#shadow)" transform="translate(180, 575)">
+    <rect width="240" height="120" rx="6" fill="#1e293b" stroke="#34d399" stroke-width="1.2" />
+    <rect width="240" height="26" rx="6" fill="#0f172a" />
+    <text x="120" y="17" fill="#34d399" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">database_manager.py</text>
+    <text x="15" y="46" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">SQLite DB (plant_diseases.db)</text>
+    <text x="15" y="66" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Disease descriptions &amp; info</text>
+    <text x="15" y="83" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Symptoms &amp; treatment strategies</text>
+    <text x="15" y="100" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Feedback logs &amp; user corrections</text>
+  </g>
+
+  <!-- Node 5: Image Saver / Disk Storage -->
+  <g filter="url(#shadow)" transform="translate(440, 575)">
+    <rect width="240" height="120" rx="6" fill="#1e293b" stroke="#34d399" stroke-width="1.2" />
+    <rect width="240" height="26" rx="6" fill="#0f172a" />
+    <text x="120" y="17" fill="#34d399" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">image_saver.py</text>
+    <text x="15" y="46" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">Leaf Image Storage</text>
+    <text x="15" y="66" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• MD5 file hash duplicate check</text>
+    <text x="15" y="83" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Saves uploads to filesystem (data/)</text>
+    <text x="15" y="100" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Categorized directory structuring</text>
+  </g>
+
+  <!-- Node 6: External DB / Data Sync -->
+  <g filter="url(#shadow)" transform="translate(700, 575)">
+    <rect width="240" height="120" rx="6" fill="#1e293b" stroke="#34d399" stroke-width="1.2" />
+    <rect width="240" height="26" rx="6" fill="#0f172a" />
+    <text x="120" y="17" fill="#34d399" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">external_db_manager.py</text>
+    <text x="15" y="46" fill="#f8fafc" font-family="'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="bold">Data Sync &amp; Backup</text>
+    <text x="15" y="66" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Import &amp; export JSON/CSV</text>
+    <text x="15" y="83" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• External URL data synchronization</text>
+    <text x="15" y="100" fill="#e2e8f0" font-family="'Segoe UI', Roboto, sans-serif" font-size="10.5">• Remote DB status reporting</text>
+  </g>
+
+
+  <!-- ==================== INTER-CONNECTION ARROWS & FLOWS ==================== -->
+  
+  <!-- Client -> App: HTTP Requests / Responses (Bilateral) -->
+  <path d="M 500 200 L 500 230" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-sky)" />
+  <path d="M 520 230 L 520 200" fill="none" stroke="#2dd4bf" stroke-width="2" marker-end="url(#arrow-teal)" />
+  <text x="475" y="218" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="bold" text-anchor="end">HTTP Req</text>
+  <text x="545" y="218" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="bold" text-anchor="start">JSON Resp</text>
+
+  <!-- App -> Prediction: Inward and Outward Flows -->
+  <!-- We draw lines from app.py at y=315 to prediction engines at y=350/365 -->
+  <!-- Left Side: App calling Prediction Engines -->
+  <path d="M 320 315 L 320 340 L 267 340 L 267 365" fill="none" stroke="#2dd4bf" stroke-width="1.8" marker-end="url(#arrow-teal)" />
+  <path d="M 462.5 315 L 462.5 365" fill="none" stroke="#2dd4bf" stroke-width="1.8" marker-end="url(#arrow-teal)" />
+  <path d="M 605 315 L 605 340 L 657.5 340 L 657.5 365" fill="none" stroke="#2dd4bf" stroke-width="1.8" marker-end="url(#arrow-teal)" />
+  
+  <!-- Right Side: External Fallback API -->
+  <path d="M 852.5 315 L 852.5 365" fill="none" stroke="#2dd4bf" stroke-width="1.8" marker-end="url(#arrow-teal)" />
+  
+  <!-- Connecting Prediction Engines with database and image saver layers -->
+  <!-- Prediction Engines to SQLite DB -->
+  <path d="M 267 525 L 267 550 L 300 550 L 300 575" fill="none" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrow-purple)" />
+  <!-- CNN to Database -->
+  <path d="M 462.5 525 L 462.5 545 L 340 545 L 340 575" fill="none" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrow-purple)" />
+
+  <!-- Flask App directly calling DB modules -->
+  <!-- App calling database_manager -->
+  <path d="M 210 315 L 210 575" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="2,2" marker-end="url(#arrow-teal)" />
+  <!-- App calling image_saver -->
+  <path d="M 520 315 L 520 575" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="2,2" marker-end="url(#arrow-teal)" />
+  <!-- App calling external_db_manager -->
+  <path d="M 780 315 L 780 545 L 820 545 L 820 575" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="2,2" marker-end="url(#arrow-teal)" />
+
+  <!-- Database to other Data modules (DB Manager to External DB Manager aggregation) -->
+  <path d="M 420 635 L 685 635" fill="none" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-emerald)" stroke-dasharray="3,3" />
+  <text x="550" y="628" fill="#94a3b8" font-family="'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">aggregates</text>
+
+</svg>

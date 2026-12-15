@@ -1,0 +1,2847 @@
+{
+  "Apple___Apple_scab": {
+    "name": "Apple Scab",
+    "description": "A fungal disease caused by Venturia inaequalis that affects apple trees, causing dark, scabby lesions on leaves and fruit.",
+    "symptoms": [
+      "Dark, scabby lesions on leaves",
+      "Corky, scabby spots on fruit",
+      "Premature leaf drop",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply fungicides in early spring",
+      "Remove fallen leaves and debris",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Plant resistant varieties",
+      "Maintain good air circulation",
+      "Remove infected plant material",
+      "Apply preventive fungicides"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Spores survive on fallen leaves; spread by rain splash and wind during cool, wet spring weather.",
+    "favorable_conditions": [
+      "Cool (10–20°C), wet spring",
+      "Long leaf wetness periods",
+      "Dense canopy / poor airflow"
+    ],
+    "quick_actions": [
+      "Remove fallen leaves/mummified fruit",
+      "Prune to open canopy",
+      "Apply scab fungicide early season (bud break to petal fall)"
+    ],
+    "when_to_seek_help": [
+      "If repeated infections occur yearly despite sanitation and sprays."
+    ],
+    "do_not": [
+      "Do not leave infected leaf litter under the tree."
+    ],
+    "crop_type": "Apple",
+    "problem": "Apple scab",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Venturia inaequalis (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides in early spring",
+      "Remove fallen leaves and debris",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Apple___Black_rot": {
+    "name": "Apple Black Rot",
+    "description": "A fungal disease caused by Botryosphaeria obtusa that causes fruit rot and canker formation on apple trees.",
+    "symptoms": [
+      "Brown, circular lesions on leaves",
+      "Black, sunken cankers on branches",
+      "Fruit rot with concentric rings",
+      "Branch dieback"
+    ],
+    "treatment": [
+      "Prune infected branches",
+      "Apply fungicides",
+      "Remove infected fruit",
+      "Improve tree health"
+    ],
+    "prevention": [
+      "Plant resistant varieties",
+      "Maintain proper spacing",
+      "Avoid overhead watering",
+      "Regular pruning"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium–High",
+    "spread": "Overwinters in cankers and mummified fruit; spores spread by rain and wind to leaves and fruit.",
+    "favorable_conditions": [
+      "Warm, humid weather",
+      "Wounds on fruit/branches",
+      "Poor sanitation"
+    ],
+    "quick_actions": [
+      "Prune cankers and dead wood",
+      "Remove mummified fruit",
+      "Protect fruit with fungicide during infection periods"
+    ],
+    "when_to_seek_help": [
+      "If cankers are extensive or trunk is affected."
+    ],
+    "do_not": [
+      "Do not keep infected fruit on the tree or ground."
+    ],
+    "crop_type": "Apple",
+    "problem": "Black rot",
+    "urgency": "Prompt (1–3 days)",
+    "causal_agent": "Botryosphaeria obtusa (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Prune infected branches",
+      "Apply fungicides",
+      "Remove infected fruit",
+      "Improve tree health"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Apple___Cedar_apple_rust": {
+    "name": "Cedar Apple Rust",
+    "description": "A fungal disease that requires both apple and cedar trees to complete its life cycle.",
+    "symptoms": [
+      "Yellow-orange spots on leaves",
+      "Galls on cedar trees",
+      "Premature leaf drop",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply fungicides in spring",
+      "Remove nearby cedar trees",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Plant resistant varieties",
+      "Remove cedar trees within 2 miles",
+      "Apply preventive fungicides",
+      "Improve air circulation"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Requires juniper/cedar host; spores move from cedar galls to apple leaves in spring via wind.",
+    "favorable_conditions": [
+      "Wet spring weather",
+      "Nearby juniper/cedar hosts",
+      "Susceptible varieties"
+    ],
+    "quick_actions": [
+      "Apply rust fungicide at pink stage and after bloom",
+      "Remove nearby galls if feasible",
+      "Use resistant varieties when replanting"
+    ],
+    "when_to_seek_help": [
+      "If nearby cedar hosts are widespread (landscape-level management)."
+    ],
+    "do_not": [
+      "Do not rely on late sprays after heavy spotting appears."
+    ],
+    "crop_type": "Apple",
+    "problem": "Cedar apple rust",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Gymnosporangium juniperi-virginianae (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides in spring",
+      "Remove nearby cedar trees",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Apple___healthy": {
+    "name": "Healthy Apple",
+    "description": "Your apple tree appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive fungicide applications"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Apple leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Apple",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Bacterial_spot": {
+    "name": "Tomato Bacterial Spot",
+    "description": "A bacterial disease caused by Xanthomonas species that affects tomato plants.",
+    "symptoms": [
+      "Small, dark spots on leaves",
+      "Water-soaked lesions",
+      "Yellowing around spots",
+      "Fruit cracking"
+    ],
+    "treatment": [
+      "Apply copper-based bactericides",
+      "Remove infected plants",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "prevention": [
+      "Use disease-free seeds",
+      "Crop rotation",
+      "Proper spacing",
+      "Avoid working when plants are wet"
+    ],
+    "problem_type": "Bacterial",
+    "severity": "Medium–High",
+    "spread": "Seed/transplant-borne; spreads by splash, tools, and handling wet foliage.",
+    "favorable_conditions": [
+      "Warm, wet weather",
+      "Overhead irrigation",
+      "High wind-driven rain"
+    ],
+    "quick_actions": [
+      "Avoid overhead watering",
+      "Copper-based sprays as labeled",
+      "Remove heavily infected leaves and sanitize tools"
+    ],
+    "when_to_seek_help": [
+      "If fruit lesions are widespread or spread is rapid."
+    ],
+    "do_not": [
+      "Do not work plants when wet."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Bacterial spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Xanthomonas perforans / vesicatoria (Bacterium)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply copper-based bactericides",
+      "Remove infected plants",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Early_blight": {
+    "name": "Tomato Early Blight",
+    "description": "A fungal disease caused by Alternaria solani that affects tomato plants, causing leaf spots and fruit rot.",
+    "symptoms": [
+      "Brown spots with concentric rings on leaves",
+      "Yellowing and wilting of lower leaves",
+      "Fruit rot at the stem end",
+      "Defoliation"
+    ],
+    "treatment": [
+      "Apply copper-based fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Mulch around plants"
+    ],
+    "prevention": [
+      "Crop rotation",
+      "Proper spacing",
+      "Avoid overhead watering",
+      "Use disease-free seeds"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Residue-borne spores splash up from soil; begins on lower leaves and moves upward.",
+    "favorable_conditions": [
+      "Warm weather",
+      "Leaf wetness from rain/irrigation",
+      "Stressed plants"
+    ],
+    "quick_actions": [
+      "Mulch to reduce soil splash",
+      "Remove infected lower leaves",
+      "Fungicide program if progressing"
+    ],
+    "when_to_seek_help": [
+      "If defoliation progresses quickly during fruiting."
+    ],
+    "do_not": [
+      "Do not leave infected debris or volunteer plants."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Early blight",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Alternaria solani (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply copper-based fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Mulch around plants"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Late_blight": {
+    "name": "Tomato Late Blight",
+    "description": "A devastating fungal disease caused by Phytophthora infestans that can quickly destroy entire tomato crops.",
+    "symptoms": [
+      "Water-soaked lesions on leaves",
+      "White mold on undersides of leaves",
+      "Dark, firm lesions on fruit",
+      "Rapid plant death"
+    ],
+    "treatment": [
+      "Apply fungicides immediately",
+      "Remove and destroy infected plants",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "prevention": [
+      "Plant resistant varieties",
+      "Proper spacing",
+      "Crop rotation",
+      "Avoid working in wet conditions"
+    ],
+    "problem_type": "Fungal",
+    "severity": "High",
+    "spread": "Airborne sporangia spread rapidly; infects leaves, stems, and fruit in cool, wet weather.",
+    "favorable_conditions": [
+      "Cool, wet conditions",
+      "Long leaf wetness",
+      "Nearby infected plantings"
+    ],
+    "quick_actions": [
+      "Treat immediately with late blight fungicide",
+      "Remove infected plants if severe",
+      "Do not compost infected material"
+    ],
+    "when_to_seek_help": [
+      "Immediately—can wipe out tomatoes quickly."
+    ],
+    "do_not": [
+      "Do not delay control once suspected."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Late blight",
+    "urgency": "Immediate (within 24 hours)",
+    "causal_agent": "Phytophthora infestans (Oomycete water mold)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides immediately",
+      "Remove and destroy infected plants",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Leaf_Mold": {
+    "name": "Tomato Leaf Mold",
+    "description": "A fungal disease caused by Passalora fulva that affects tomato leaves in humid conditions.",
+    "symptoms": [
+      "Yellow spots on upper leaf surfaces",
+      "Gray mold on lower leaf surfaces",
+      "Leaf curling",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Reduce humidity",
+      "Remove infected leaves"
+    ],
+    "prevention": [
+      "Improve air circulation",
+      "Reduce humidity",
+      "Proper spacing",
+      "Use resistant varieties"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Spores spread in humid environments; common in greenhouses/high humidity.",
+    "favorable_conditions": [
+      "High humidity (>85%)",
+      "Poor ventilation",
+      "Leaf wetness/condensation"
+    ],
+    "quick_actions": [
+      "Improve ventilation and reduce humidity",
+      "Remove infected leaves",
+      "Fungicide if needed"
+    ],
+    "when_to_seek_help": [
+      "If greenhouse outbreaks recur frequently."
+    ],
+    "do_not": [
+      "Do not keep foliage wet overnight."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Leaf Mold",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Passalora fulva (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Reduce humidity",
+      "Remove infected leaves"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Septoria_leaf_spot": {
+    "name": "Tomato Septoria Leaf Spot",
+    "description": "A fungal disease caused by Septoria lycopersici that causes leaf spots and defoliation.",
+    "symptoms": [
+      "Small, circular spots with dark borders",
+      "Yellowing around spots",
+      "Premature defoliation",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "prevention": [
+      "Crop rotation",
+      "Proper spacing",
+      "Avoid overhead watering",
+      "Use disease-free seeds"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Spores splash from soil/debris; starts low and moves upward under wet conditions.",
+    "favorable_conditions": [
+      "Frequent rain/overhead watering",
+      "Warm temperatures",
+      "Dense foliage"
+    ],
+    "quick_actions": [
+      "Remove lower infected leaves",
+      "Mulch to reduce splash",
+      "Protectant fungicide as labeled"
+    ],
+    "when_to_seek_help": [
+      "If defoliation becomes heavy and fruit sunscald risk increases."
+    ],
+    "do_not": [
+      "Do not reuse contaminated stakes/cages without cleaning."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Septoria leaf spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Septoria lycopersici (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Spider_mites Two-spotted_spider_mite": {
+    "name": "Tomato Spider Mites",
+    "description": "A pest problem caused by two-spotted spider mites that feed on tomato plants.",
+    "symptoms": [
+      "Fine webbing on leaves",
+      "Yellow stippling on leaves",
+      "Leaf curling",
+      "Reduced plant vigor"
+    ],
+    "treatment": [
+      "Apply miticides",
+      "Increase humidity",
+      "Remove heavily infested leaves",
+      "Use beneficial insects"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Maintain proper humidity",
+      "Avoid over-fertilization",
+      "Use beneficial insects"
+    ],
+    "problem_type": "Pest",
+    "severity": "Medium–High",
+    "spread": "Mites spread by wind, tools, and plant-to-plant contact; outbreaks explode in hot, dry weather.",
+    "favorable_conditions": [
+      "Hot, dry conditions",
+      "Dusty environments",
+      "Stressed plants"
+    ],
+    "quick_actions": [
+      "Check leaf undersides for mites/webbing",
+      "Increase humidity / wash leaves with water",
+      "Use miticides/insecticidal soap as labeled"
+    ],
+    "when_to_seek_help": [
+      "If webs are visible and leaves bronze quickly (fast population growth)."
+    ],
+    "do_not": [
+      "Do not use broad-spectrum insecticides that kill beneficial predators unnecessarily."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Spider mites Two-spotted spider mite",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Tetranychus urticae (Two-spotted spider mite)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply miticides",
+      "Increase humidity",
+      "Remove heavily infested leaves",
+      "Use beneficial insects"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Target_Spot": {
+    "name": "Tomato Target Spot",
+    "description": "A fungal disease caused by Corynespora cassiicola that affects tomato leaves and fruit.",
+    "symptoms": [
+      "Circular spots with target-like appearance",
+      "Yellowing around spots",
+      "Fruit lesions",
+      "Defoliation"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Remove infected plant material",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "prevention": [
+      "Crop rotation",
+      "Proper spacing",
+      "Avoid overhead watering",
+      "Use resistant varieties"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Spores spread by wind and splashing water; survives on crop residue.",
+    "favorable_conditions": [
+      "Warm, humid weather",
+      "Leaf wetness",
+      "Dense canopy"
+    ],
+    "quick_actions": [
+      "Improve airflow",
+      "Remove infected leaves",
+      "Fungicide program if increasing"
+    ],
+    "when_to_seek_help": [
+      "If fruit lesions increase near harvest."
+    ],
+    "do_not": [
+      "Do not keep dense, wet foliage."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Target Spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Corynespora cassiicola (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Remove infected plant material",
+      "Improve air circulation",
+      "Avoid overhead watering"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Tomato_Yellow_Leaf_Curl_Virus": {
+    "name": "Tomato Yellow Leaf Curl Virus",
+    "description": "A viral disease transmitted by whiteflies that causes severe stunting and leaf curling.",
+    "symptoms": [
+      "Yellow, curled leaves",
+      "Stunted growth",
+      "Reduced fruit set",
+      "Whitefly presence"
+    ],
+    "treatment": [
+      "Control whiteflies",
+      "Remove infected plants",
+      "Use virus-free transplants",
+      "Apply insecticides"
+    ],
+    "prevention": [
+      "Control whiteflies",
+      "Use virus-free transplants",
+      "Plant resistant varieties",
+      "Remove weed hosts"
+    ],
+    "problem_type": "Viral",
+    "severity": "High",
+    "spread": "Transmitted by whiteflies; spreads quickly between plants, especially in warm climates.",
+    "favorable_conditions": [
+      "Whitefly pressure",
+      "Warm temperatures",
+      "Weed hosts nearby"
+    ],
+    "quick_actions": [
+      "Control whiteflies (traps/insecticides as labeled)",
+      "Remove severely infected plants",
+      "Use resistant varieties next season"
+    ],
+    "when_to_seek_help": [
+      "If many plants show curling/stunting (vector outbreak)."
+    ],
+    "do_not": [
+      "Do not move infected plants to new areas."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Tomato Yellow Leaf Curl Virus",
+    "urgency": "Immediate (within 24 hours)",
+    "causal_agent": "Tomato yellow leaf curl virus (Begomovirus, whitefly-borne)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Control whiteflies",
+      "Remove infected plants",
+      "Use virus-free transplants",
+      "Apply insecticides"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___Tomato_mosaic_virus": {
+    "name": "Tomato Mosaic Virus",
+    "description": "A viral disease that causes mosaic patterns on leaves and reduces fruit quality.",
+    "symptoms": [
+      "Mosaic patterns on leaves",
+      "Stunted growth",
+      "Distorted fruit",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Remove infected plants",
+      "Control aphids",
+      "Use virus-free transplants",
+      "Disinfect tools"
+    ],
+    "prevention": [
+      "Use virus-free transplants",
+      "Control aphids",
+      "Disinfect tools",
+      "Remove weed hosts"
+    ],
+    "problem_type": "Viral",
+    "severity": "Medium–High",
+    "spread": "Spreads mechanically via hands/tools and contaminated plant material; very stable virus.",
+    "favorable_conditions": [
+      "Handling plants frequently",
+      "Shared tools",
+      "Infected transplants"
+    ],
+    "quick_actions": [
+      "Remove infected plants",
+      "Disinfect tools/hands",
+      "Avoid tobacco handling near plants"
+    ],
+    "when_to_seek_help": [
+      "If repeated infections occur despite hygiene measures."
+    ],
+    "do_not": [
+      "Do not compost infected plant material.",
+      "Do not reuse trays without disinfection."
+    ],
+    "crop_type": "Tomato",
+    "problem": "Tomato mosaic virus",
+    "urgency": "Prompt (1–3 days)",
+    "causal_agent": "Tomato mosaic virus (Tobamovirus, contact-transmitted)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Remove infected plants",
+      "Control aphids",
+      "Use virus-free transplants",
+      "Disinfect tools"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Tomato___healthy": {
+    "name": "Healthy Tomato",
+    "description": "Your tomato plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Tomato leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Tomato",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Potato___Early_blight": {
+    "name": "Potato Early Blight",
+    "description": "A fungal disease caused by Alternaria solani that affects potato plants, causing leaf spots and reducing yield.",
+    "symptoms": [
+      "Brown spots with concentric rings",
+      "Yellowing of leaves",
+      "Premature defoliation",
+      "Reduced tuber size"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Remove infected foliage",
+      "Improve air circulation",
+      "Proper irrigation"
+    ],
+    "prevention": [
+      "Crop rotation",
+      "Use certified seed potatoes",
+      "Proper spacing",
+      "Avoid overhead watering"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Survives on debris; spores spread by wind and rain splash; starts on older leaves.",
+    "favorable_conditions": [
+      "Warm weather",
+      "Alternating wet/dry periods",
+      "Nutrient stress"
+    ],
+    "quick_actions": [
+      "Remove lower infected leaves",
+      "Maintain nutrition (avoid stress)",
+      "Protectant fungicide program if needed"
+    ],
+    "when_to_seek_help": [
+      "If lesions move rapidly into upper canopy before tuber bulking."
+    ],
+    "do_not": [
+      "Do not leave infected debris in field after harvest."
+    ],
+    "crop_type": "Potato",
+    "problem": "Early blight",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Alternaria solani (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Remove infected foliage",
+      "Improve air circulation",
+      "Proper irrigation"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Potato___Late_blight": {
+    "name": "Potato Late Blight",
+    "description": "A serious fungal disease caused by Phytophthora infestans that can cause complete crop loss in potatoes.",
+    "symptoms": [
+      "Water-soaked lesions on leaves",
+      "White mold on leaf undersides",
+      "Dark lesions on tubers",
+      "Rapid plant death"
+    ],
+    "treatment": [
+      "Apply fungicides immediately",
+      "Remove infected plants",
+      "Improve drainage",
+      "Harvest early if necessary"
+    ],
+    "prevention": [
+      "Plant resistant varieties",
+      "Crop rotation",
+      "Proper spacing",
+      "Avoid overhead watering"
+    ],
+    "problem_type": "Fungal",
+    "severity": "High",
+    "spread": "Airborne sporangia spread quickly in cool, wet weather; can infect foliage and tubers.",
+    "favorable_conditions": [
+      "Cool (10–20°C), wet weather",
+      "Fog/dew/long leaf wetness",
+      "Nearby infected fields/cull piles"
+    ],
+    "quick_actions": [
+      "Act immediately: apply late blight fungicide",
+      "Remove/kill vines if severe",
+      "Avoid irrigating foliage; protect tubers"
+    ],
+    "when_to_seek_help": [
+      "Immediately—late blight can destroy crop rapidly."
+    ],
+    "do_not": [
+      "Do not keep cull piles exposed.",
+      "Do not delay treatment when suspected."
+    ],
+    "crop_type": "Potato",
+    "problem": "Late blight",
+    "urgency": "Immediate (within 24 hours)",
+    "causal_agent": "Phytophthora infestans (Oomycete water mold)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides immediately",
+      "Remove infected plants",
+      "Improve drainage",
+      "Harvest early if necessary"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Potato___healthy": {
+    "name": "Healthy Potato",
+    "description": "Your potato plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy tuber development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Potato leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Potato",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Corn___Cercospora_leaf_spot Gray_leaf_spot": {
+    "name": "Corn Gray Leaf Spot",
+    "description": "A fungal disease caused by Cercospora zeae-maydis that affects corn leaves.",
+    "symptoms": [
+      "Rectangular, tan lesions on leaves",
+      "Yellowing around lesions",
+      "Premature leaf death",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove crop debris",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Crop rotation",
+      "Use resistant varieties",
+      "Proper spacing",
+      "Remove crop debris"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium–High",
+    "spread": "Survives on corn residue; spores spread by wind and rain splash within fields.",
+    "favorable_conditions": [
+      "Warm, humid weather",
+      "Continuous corn with heavy residue",
+      "Dense canopy"
+    ],
+    "quick_actions": [
+      "Rotate away from corn",
+      "Manage residue (tillage where appropriate)",
+      "Consider fungicide near tasseling if risk is high"
+    ],
+    "when_to_seek_help": [
+      "If lesions appear early and rapidly increase before tasseling."
+    ],
+    "do_not": [
+      "Do not ignore early disease in high-residue continuous corn."
+    ],
+    "crop_type": "Corn",
+    "problem": "Cercospora leaf spot Gray leaf spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Cercospora zeae-maydis (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove crop debris",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Corn___Common_rust": {
+    "name": "Corn Common Rust",
+    "description": "A fungal disease caused by Puccinia sorghi that affects corn leaves.",
+    "symptoms": [
+      "Orange-red pustules on leaves",
+      "Yellowing around pustules",
+      "Reduced photosynthesis",
+      "Lower yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Crop rotation",
+      "Proper spacing",
+      "Remove crop debris"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Wind-blown spores from regional sources; spreads leaf-to-leaf under suitable weather.",
+    "favorable_conditions": [
+      "Cool–moderate temps",
+      "Dewy mornings/high humidity",
+      "Susceptible hybrids"
+    ],
+    "quick_actions": [
+      "Scout upper canopy",
+      "Use resistant hybrids next season",
+      "Fungicide only if severe and early"
+    ],
+    "when_to_seek_help": [
+      "If pustules are dense and plants are young (yield risk)."
+    ],
+    "do_not": [
+      "Do not overuse fungicide when rust pressure is low."
+    ],
+    "crop_type": "Corn",
+    "problem": "Common rust",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Puccinia sorghi (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Corn___Northern_Leaf_Blight": {
+    "name": "Corn Northern Leaf Blight",
+    "description": "A fungal disease caused by Exserohilum turcicum that affects corn leaves.",
+    "symptoms": [
+      "Long, elliptical lesions on leaves",
+      "Gray-green lesions with dark borders",
+      "Premature leaf death",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Crop rotation",
+      "Proper spacing",
+      "Remove crop debris"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium–High",
+    "spread": "Residue-borne spores spread by wind/rain; lesions expand quickly in humid weather.",
+    "favorable_conditions": [
+      "Moderate temperatures",
+      "High humidity/leaf wetness",
+      "Susceptible hybrids"
+    ],
+    "quick_actions": [
+      "Rotate crops",
+      "Use resistant hybrids",
+      "Fungicide if early onset and rapid spread"
+    ],
+    "when_to_seek_help": [
+      "If lesions reach ear leaf before grain fill."
+    ],
+    "do_not": [
+      "Do not plant susceptible hybrids back-to-back in high-residue fields."
+    ],
+    "crop_type": "Corn",
+    "problem": "Northern Leaf Blight",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Exserohilum turcicum (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Corn___healthy": {
+    "name": "Healthy Corn",
+    "description": "Your corn plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy ear development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Corn leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Corn",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Grape___Black_rot": {
+    "name": "Grape Black Rot",
+    "description": "A fungal disease caused by Guignardia bidwellii that affects grape leaves and fruit.",
+    "symptoms": [
+      "Brown spots on leaves",
+      "Black, shriveled fruit",
+      "Premature defoliation",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Remove infected plant material",
+      "Improve air circulation",
+      "Prune properly"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Proper pruning",
+      "Good air circulation",
+      "Remove infected material"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium–High",
+    "spread": "Overwinters in mummified berries; spores spread by rain splash/wind to leaves and clusters.",
+    "favorable_conditions": [
+      "Warm, wet weather",
+      "Dense canopy",
+      "Poor sanitation (mummies)"
+    ],
+    "quick_actions": [
+      "Remove mummified berries",
+      "Prune/trellis for airflow",
+      "Fungicide from bloom through fruit set if risk is high"
+    ],
+    "when_to_seek_help": [
+      "If cluster infection is widespread (crop loss risk)."
+    ],
+    "do_not": [
+      "Do not leave mummies on vines or the ground."
+    ],
+    "crop_type": "Grape",
+    "problem": "Black rot",
+    "urgency": "Prompt (1–3 days)",
+    "causal_agent": "Guignardia bidwellii (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Remove infected plant material",
+      "Improve air circulation",
+      "Prune properly"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Grape___Esca_(Black_Measles)": {
+    "name": "Grape Esca (Black Measles)",
+    "description": "A fungal disease that affects grape vines, causing wood decay and leaf symptoms.",
+    "symptoms": [
+      "Tiger-stripe patterns on leaves",
+      "Wood decay in trunk",
+      "Reduced vigor",
+      "Premature death"
+    ],
+    "treatment": [
+      "Prune infected wood",
+      "Apply fungicides",
+      "Improve drainage",
+      "Use resistant rootstocks"
+    ],
+    "prevention": [
+      "Use resistant rootstocks",
+      "Proper pruning",
+      "Good drainage",
+      "Avoid wounding"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium–High",
+    "spread": "Trunk disease enters via pruning wounds; progresses inside wood over seasons.",
+    "favorable_conditions": [
+      "Large pruning wounds",
+      "Older vines",
+      "Stress (drought/poor nutrition)"
+    ],
+    "quick_actions": [
+      "Remove dead arms/wood",
+      "Protect pruning wounds",
+      "Improve vine vigor (water/nutrition)"
+    ],
+    "when_to_seek_help": [
+      "If multiple vines show chronic decline (trunk disease management)."
+    ],
+    "do_not": [
+      "Do not make large pruning cuts during wet periods without protection."
+    ],
+    "crop_type": "Grape",
+    "problem": "Esca (Black Measles)",
+    "urgency": "Prompt (1–3 days)",
+    "causal_agent": "Phaeoacremonium / Phaeomoniella complex (Fungal trunk complex)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Prune infected wood",
+      "Apply fungicides",
+      "Improve drainage",
+      "Use resistant rootstocks"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)": {
+    "name": "Grape Leaf Blight",
+    "description": "A fungal disease that causes leaf spots and defoliation in grape vines.",
+    "symptoms": [
+      "Brown spots on leaves",
+      "Yellowing around spots",
+      "Premature defoliation",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Prune properly"
+    ],
+    "prevention": [
+      "Proper pruning",
+      "Good air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Spores spread by rain splash and wind; survives on infected leaves and debris.",
+    "favorable_conditions": [
+      "Humid weather",
+      "Poor airflow",
+      "Overhead irrigation"
+    ],
+    "quick_actions": [
+      "Remove infected leaves when feasible",
+      "Improve canopy airflow",
+      "Protectant fungicide if severe"
+    ],
+    "when_to_seek_help": [
+      "If defoliation becomes significant and repeats yearly."
+    ],
+    "do_not": [
+      "Do not keep dense canopy that stays wet for long."
+    ],
+    "crop_type": "Grape",
+    "problem": "Leaf blight (Isariopsis Leaf Spot)",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Pseudocercospora vitis (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Prune properly"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Grape___healthy": {
+    "name": "Healthy Grape",
+    "description": "Your grape vine appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Grape leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Grape",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Blueberry___healthy": {
+    "name": "Healthy Blueberry",
+    "description": "Your blueberry plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Blueberry leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Blueberry",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Cherry___healthy": {
+    "name": "Healthy Cherry",
+    "description": "Your cherry tree appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Cherry leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Cherry",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Cherry___Powdery_mildew": {
+    "name": "Cherry Powdery Mildew",
+    "description": "A fungal disease that causes white, powdery growth on cherry leaves and fruit.",
+    "symptoms": [
+      "White, powdery growth on leaves",
+      "Distorted growth",
+      "Reduced fruit quality",
+      "Premature defoliation"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Good air circulation",
+      "Proper spacing",
+      "Avoid overhead watering"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Airborne spores spread between leaves; thrives without free water but with high humidity.",
+    "favorable_conditions": [
+      "Warm days, cool nights",
+      "Shaded/dense canopy",
+      "Moderate–high humidity"
+    ],
+    "quick_actions": [
+      "Prune for airflow",
+      "Remove heavily infected leaves",
+      "Use sulfur/systemic fungicide as labeled"
+    ],
+    "when_to_seek_help": [
+      "If infections persist in multiple flushes or fruit is affected."
+    ],
+    "do_not": [
+      "Do not apply sulfur in very hot conditions (risk of burn)."
+    ],
+    "crop_type": "Cherry",
+    "problem": "Powdery mildew",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Podosphaera clandestina (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Orange___Haunglongbing_(Citrus_greening)": {
+    "name": "Citrus Greening (Huanglongbing)",
+    "description": "A bacterial disease transmitted by psyllids that causes severe damage to citrus trees.",
+    "symptoms": [
+      "Yellow, mottled leaves",
+      "Small, misshapen fruit",
+      "Bitter fruit taste",
+      "Tree decline"
+    ],
+    "treatment": [
+      "Control psyllids",
+      "Remove infected trees",
+      "Use disease-free plant material",
+      "Apply antibiotics"
+    ],
+    "prevention": [
+      "Control psyllids",
+      "Use disease-free plant material",
+      "Remove infected trees",
+      "Plant resistant varieties"
+    ],
+    "problem_type": "Bacterial",
+    "severity": "High",
+    "spread": "Spread by Asian citrus psyllid; also through infected planting material (grafts/trees).",
+    "favorable_conditions": [
+      "Presence of psyllids",
+      "Warm citrus-growing climates",
+      "Unmanaged infected trees nearby"
+    ],
+    "quick_actions": [
+      "Confirm with lab/extension if suspected",
+      "Control psyllids aggressively",
+      "Remove infected trees as recommended locally"
+    ],
+    "when_to_seek_help": [
+      "Immediately—HLB requires expert/extension guidance and coordinated management."
+    ],
+    "do_not": [
+      "Do not move plant material from infected areas.",
+      "Do not delay psyllid control."
+    ],
+    "crop_type": "Orange",
+    "problem": "Haunglongbing (Citrus greening)",
+    "urgency": "Immediate (within 24 hours)",
+    "causal_agent": "Candidatus Liberibacter asiaticus (Phloem-limited bacterium)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Control psyllids",
+      "Remove infected trees",
+      "Use disease-free plant material",
+      "Apply antibiotics"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Peach___Bacterial_spot": {
+    "name": "Peach Bacterial Spot",
+    "description": "A bacterial disease that affects peach leaves and fruit.",
+    "symptoms": [
+      "Small, dark spots on leaves",
+      "Water-soaked lesions",
+      "Fruit cracking",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply copper-based bactericides",
+      "Remove infected material",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Good air circulation",
+      "Avoid overhead watering",
+      "Remove infected material"
+    ],
+    "problem_type": "Bacterial",
+    "severity": "Medium",
+    "spread": "Bacteria spread by rain splash and wind-driven rain; enters through natural openings and wounds.",
+    "favorable_conditions": [
+      "Warm, wet weather",
+      "Overhead irrigation",
+      "Susceptible cultivars"
+    ],
+    "quick_actions": [
+      "Avoid overhead irrigation",
+      "Copper sprays as labeled (timing matters)",
+      "Prune for airflow and rapid drying"
+    ],
+    "when_to_seek_help": [
+      "If fruit infection is high or defoliation is severe."
+    ],
+    "do_not": [
+      "Do not apply excessive copper (phytotoxicity risk)."
+    ],
+    "crop_type": "Peach",
+    "problem": "Bacterial spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Xanthomonas arboricola pv. pruni (Bacterium)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply copper-based bactericides",
+      "Remove infected material",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Peach___healthy": {
+    "name": "Healthy Peach",
+    "description": "Your peach tree appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Peach leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Peach",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Pepper,_bell___Bacterial_spot": {
+    "name": "Bell Pepper Bacterial Spot",
+    "description": "A bacterial disease that affects bell pepper plants.",
+    "symptoms": [
+      "Small, dark spots on leaves",
+      "Water-soaked lesions",
+      "Fruit spots",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply copper-based bactericides",
+      "Remove infected plants",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Use disease-free seeds",
+      "Crop rotation",
+      "Proper spacing",
+      "Avoid overhead watering"
+    ],
+    "problem_type": "Bacterial",
+    "severity": "Medium–High",
+    "spread": "Seed/transplant-borne and spreads by splashing water, tools, and handling when wet.",
+    "favorable_conditions": [
+      "Warm, humid weather",
+      "Overhead watering",
+      "Working plants while wet"
+    ],
+    "quick_actions": [
+      "Use clean seed/transplants",
+      "Copper + mancozeb programs as labeled",
+      "Avoid handling wet plants"
+    ],
+    "when_to_seek_help": [
+      "If the disease spreads rapidly across beds/plots."
+    ],
+    "do_not": [
+      "Do not reuse contaminated trays/tools without disinfection."
+    ],
+    "crop_type": "Pepper,_bell",
+    "problem": "Bacterial spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Xanthomonas euvesicatoria / campestris (Bacterium)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply copper-based bactericides",
+      "Remove infected plants",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Pepper,_bell___healthy": {
+    "name": "Healthy Bell Pepper",
+    "description": "Your bell pepper plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Pepper,_bell leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Pepper,_bell",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Raspberry___healthy": {
+    "name": "Healthy Raspberry",
+    "description": "Your raspberry plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Raspberry leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Raspberry",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Soybean___healthy": {
+    "name": "Healthy Soybean",
+    "description": "Your soybean plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy pod development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Soybean leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Soybean",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Squash___Powdery_mildew": {
+    "name": "Squash Powdery Mildew",
+    "description": "A fungal disease that causes white, powdery growth on squash leaves.",
+    "symptoms": [
+      "White, powdery growth on leaves",
+      "Yellowing of leaves",
+      "Reduced fruit quality",
+      "Premature defoliation"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Good air circulation",
+      "Proper spacing",
+      "Avoid overhead watering"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Airborne spores spread easily between plants; can occur without free water.",
+    "favorable_conditions": [
+      "Warm days/cool nights",
+      "Shaded leaves",
+      "Crowded vines"
+    ],
+    "quick_actions": [
+      "Increase airflow (train/prune)",
+      "Remove badly infected leaves",
+      "Fungicide/biocontrol sprays as labeled"
+    ],
+    "when_to_seek_help": [
+      "If leaves die back quickly causing fruit sunscald."
+    ],
+    "do_not": [
+      "Do not apply oils close to sulfur sprays (burn risk)."
+    ],
+    "crop_type": "Squash",
+    "problem": "Powdery mildew",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Podosphaera xanthii / Erysiphe cichoracearum (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Strawberry___healthy": {
+    "name": "Healthy Strawberry",
+    "description": "Your strawberry plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Strawberry leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "crop_type": "Strawberry",
+    "problem": "healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Strawberry___Leaf_scorch": {
+    "name": "Strawberry Leaf Scorch",
+    "description": "A fungal disease that causes leaf spots and defoliation in strawberry plants.",
+    "symptoms": [
+      "Brown spots on leaves",
+      "Yellowing around spots",
+      "Premature defoliation",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Good air circulation",
+      "Proper spacing",
+      "Remove infected material"
+    ],
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Spores spread by splashing water and contaminated tools; survives on old leaves.",
+    "favorable_conditions": [
+      "Warm, humid conditions",
+      "Overhead irrigation",
+      "Dense plantings"
+    ],
+    "quick_actions": [
+      "Remove old/infected leaves",
+      "Improve airflow",
+      "Fungicide if needed and permitted"
+    ],
+    "when_to_seek_help": [
+      "If repeated defoliation reduces fruiting significantly."
+    ],
+    "do_not": [
+      "Do not keep wet foliage for long periods."
+    ],
+    "crop_type": "Strawberry",
+    "problem": "Leaf scorch",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Diplocarpon earlianum (Fungus)",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Remove infected leaves",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3
+  },
+  "Apple_scab": {
+    "name": "Apple Scab",
+    "description": "A fungal disease caused by Venturia inaequalis that affects apple trees, causing dark, scabby lesions on leaves and fruit.",
+    "symptoms": [
+      "Dark, scabby lesions on leaves",
+      "Corky, scabby spots on fruit",
+      "Premature leaf drop",
+      "Reduced fruit quality"
+    ],
+    "treatment": [
+      "Apply fungicides in early spring",
+      "Remove fallen leaves and debris",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Plant resistant varieties",
+      "Maintain good air circulation",
+      "Remove infected plant material",
+      "Apply preventive fungicides"
+    ],
+    "crop_type": "Apple",
+    "problem": "Unknown",
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Unknown in Apple_scab usually spreads through contaminated plant debris, wind/rain movement, or transfer through tools and handling.",
+    "favorable_conditions": [
+      "Field/canopy conditions that favor unknown progression",
+      "Extended leaf wetness or high humidity",
+      "Crop stress in Apple_scab (water/nutrient imbalance)"
+    ],
+    "quick_actions": [
+      "Isolate and remove heavily affected Apple_scab leaves showing unknown symptoms.",
+      "Improve airflow and avoid wet foliage where possible.",
+      "Apply class-appropriate control (fungal/bacterial/viral/vector/pest) after confirmation."
+    ],
+    "when_to_seek_help": [
+      "If unknown keeps spreading despite first control steps.",
+      "If yield/fruit quality in Apple_scab is clearly dropping."
+    ],
+    "do_not": [
+      "Do not over-apply chemicals without confirming disease type.",
+      "Do not move infected plant material to clean areas."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Apple___Apple_scab",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Suspected fungal pathogen or stressor",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides in early spring",
+      "Remove fallen leaves and debris",
+      "Improve air circulation",
+      "Use resistant varieties"
+    ]
+  },
+  "Cherry_(including_sour)___Powdery_mildew": {
+    "name": "Cherry Powdery Mildew",
+    "description": "A fungal disease that causes white, powdery growth on cherry leaves and fruit.",
+    "symptoms": [
+      "White, powdery growth on leaves",
+      "Distorted growth",
+      "Reduced fruit quality",
+      "Premature defoliation"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Good air circulation",
+      "Proper spacing",
+      "Avoid overhead watering"
+    ],
+    "crop_type": "Cherry",
+    "problem": "Powdery mildew",
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Powdery mildew spreads through airborne spores across nearby leaves.",
+    "favorable_conditions": [
+      "Humid air",
+      "Shaded canopy",
+      "Crowded planting"
+    ],
+    "quick_actions": [
+      "Increase sunlight/air movement",
+      "Remove high-load infected leaves",
+      "Use mildew-targeted sprays as labeled"
+    ],
+    "when_to_seek_help": [
+      "If powdery mildew keeps spreading despite first control steps.",
+      "If yield/fruit quality in Cherry_(including_sour) is clearly dropping."
+    ],
+    "do_not": [
+      "Do not over-apply chemicals without confirming disease type.",
+      "Do not move infected plant material to clean areas."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Cherry___Powdery_mildew",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Suspected fungal pathogen or stressor",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove infected material",
+      "Use resistant varieties"
+    ]
+  },
+  "Cherry_(including_sour)___healthy": {
+    "name": "Healthy Cherry",
+    "description": "Your cherry tree appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "crop_type": "Cherry",
+    "problem": "healthy",
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Cherry_(including_sour) leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Cherry___healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ]
+  },
+  "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot": {
+    "name": "Corn Gray Leaf Spot",
+    "description": "A fungal disease caused by Cercospora zeae-maydis that affects corn leaves.",
+    "symptoms": [
+      "Rectangular, tan lesions on leaves",
+      "Yellowing around lesions",
+      "Premature leaf death",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove crop debris",
+      "Use resistant varieties"
+    ],
+    "prevention": [
+      "Crop rotation",
+      "Use resistant varieties",
+      "Proper spacing",
+      "Remove crop debris"
+    ],
+    "crop_type": "Corn",
+    "problem": "Cercospora leaf spot Gray leaf spot",
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Cercospora leaf spot Gray leaf spot spreads by splash, wind, tools, and repeated contact in wet fields.",
+    "favorable_conditions": [
+      "Warm-humid weather",
+      "Overhead irrigation",
+      "Frequent handling when leaves are wet"
+    ],
+    "quick_actions": [
+      "Sanitize tools/hands",
+      "Avoid handling crops while wet",
+      "Remove strongly infected leaves and start targeted control"
+    ],
+    "when_to_seek_help": [
+      "If cercospora leaf spot gray leaf spot keeps spreading despite first control steps.",
+      "If yield/fruit quality in Corn_(maize) is clearly dropping."
+    ],
+    "do_not": [
+      "Do not over-apply chemicals without confirming disease type.",
+      "Do not move infected plant material to clean areas."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Corn___Cercospora_leaf_spot Gray_leaf_spot",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Suspected fungal pathogen or stressor",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Improve air circulation",
+      "Remove crop debris",
+      "Use resistant varieties"
+    ]
+  },
+  "Corn_(maize)___Common_rust_": {
+    "name": "Corn Common Rust",
+    "description": "A fungal disease caused by Puccinia sorghi that affects corn leaves.",
+    "symptoms": [
+      "Orange-red pustules on leaves",
+      "Yellowing around pustules",
+      "Reduced photosynthesis",
+      "Lower yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Crop rotation",
+      "Proper spacing",
+      "Remove crop debris"
+    ],
+    "crop_type": "Corn",
+    "problem": "Common rust ",
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Common rust spreads mainly via wind-borne spores between leaves and nearby plants.",
+    "favorable_conditions": [
+      "Cool to mild temperatures",
+      "Dew/high humidity",
+      "Susceptible varieties and dense canopy"
+    ],
+    "quick_actions": [
+      "Scout upper leaves frequently",
+      "Remove heavily infected leaves where feasible",
+      "Use rust-targeting fungicide when threshold is exceeded"
+    ],
+    "when_to_seek_help": [
+      "If common rust keeps spreading despite first control steps.",
+      "If yield/fruit quality in Corn_(maize) is clearly dropping."
+    ],
+    "do_not": [
+      "Do not over-apply chemicals without confirming disease type.",
+      "Do not move infected plant material to clean areas."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Corn___Common_rust",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Suspected fungal pathogen or stressor",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ]
+  },
+  "Corn_(maize)___Northern_Leaf_Blight": {
+    "name": "Corn Northern Leaf Blight",
+    "description": "A fungal disease caused by Exserohilum turcicum that affects corn leaves.",
+    "symptoms": [
+      "Long, elliptical lesions on leaves",
+      "Gray-green lesions with dark borders",
+      "Premature leaf death",
+      "Reduced yield"
+    ],
+    "treatment": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ],
+    "prevention": [
+      "Use resistant varieties",
+      "Crop rotation",
+      "Proper spacing",
+      "Remove crop debris"
+    ],
+    "crop_type": "Corn",
+    "problem": "Northern Leaf Blight",
+    "problem_type": "Fungal",
+    "severity": "Medium",
+    "spread": "Northern Leaf Blight can progress quickly through spores moved by wind and splashing water.",
+    "favorable_conditions": [
+      "Frequent rain or overhead irrigation",
+      "Long leaf wetness duration",
+      "Dense canopy with poor drying"
+    ],
+    "quick_actions": [
+      "Act early at first lesions",
+      "Protect healthy foliage with recommended fungicide",
+      "Reduce leaf wetness and improve drainage/airflow"
+    ],
+    "when_to_seek_help": [
+      "If northern leaf blight keeps spreading despite first control steps.",
+      "If yield/fruit quality in Corn_(maize) is clearly dropping."
+    ],
+    "do_not": [
+      "Do not over-apply chemicals without confirming disease type.",
+      "Do not move infected plant material to clean areas."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Corn___Northern_Leaf_Blight",
+    "urgency": "Moderate (within 3–7 days)",
+    "causal_agent": "Suspected fungal pathogen or stressor",
+    "affected_parts": [
+      "Leaves",
+      "Canopy foliage"
+    ],
+    "differential_clues": "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    "organic_management": [
+      "Prune lower/infected foliage and dispose away from the bed.",
+      "Mulch soil to prevent rain splash and water only at the root zone.",
+      "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest)."
+    ],
+    "targeted_control": [
+      "Apply fungicides",
+      "Use resistant varieties",
+      "Improve air circulation",
+      "Remove crop debris"
+    ]
+  },
+  "Corn_(maize)___healthy": {
+    "name": "Healthy Corn",
+    "description": "Your corn plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy ear development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "crop_type": "Corn",
+    "problem": "healthy",
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Not applicable. No disease symptoms detected in this training class.",
+    "favorable_conditions": [
+      "Adequate sunlight and airflow",
+      "Balanced irrigation (avoid water stress)",
+      "Balanced nutrition (avoid excess nitrogen)"
+    ],
+    "quick_actions": [
+      "Keep monitoring weekly for new spots or pests.",
+      "Remove old/dead leaves and keep the area clean.",
+      "Water at soil level when possible."
+    ],
+    "when_to_seek_help": [
+      "If Corn_(maize) leaves begin showing rapid spots, mold growth, wilting, or stunting."
+    ],
+    "do_not": [
+      "Do not spray pesticides/fungicides without a clear need.",
+      "Do not overwater (root stress can mimic disease)."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Corn___healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ]
+  },
+  "healthy": {
+    "name": "Healthy Tomato",
+    "description": "Your tomato plant appears to be healthy with no visible signs of disease.",
+    "symptoms": [
+      "Green, vibrant leaves",
+      "Normal growth patterns",
+      "No spots or lesions",
+      "Healthy fruit development"
+    ],
+    "treatment": [
+      "Continue current care routine",
+      "Monitor regularly",
+      "Maintain proper nutrition",
+      "Keep good air circulation"
+    ],
+    "prevention": [
+      "Regular monitoring",
+      "Proper nutrition",
+      "Good air circulation",
+      "Preventive treatments"
+    ],
+    "crop_type": "Tomato",
+    "problem": "Unknown",
+    "problem_type": "Healthy",
+    "severity": "None",
+    "spread": "Unknown in healthy usually spreads through contaminated plant debris, wind/rain movement, or transfer through tools and handling.",
+    "favorable_conditions": [
+      "Field/canopy conditions that favor unknown progression",
+      "Extended leaf wetness or high humidity",
+      "Crop stress in healthy (water/nutrient imbalance)"
+    ],
+    "quick_actions": [
+      "Isolate and remove heavily affected healthy leaves showing unknown symptoms.",
+      "Improve airflow and avoid wet foliage where possible.",
+      "Apply class-appropriate control (fungal/bacterial/viral/vector/pest) after confirmation."
+    ],
+    "when_to_seek_help": [
+      "If unknown keeps spreading despite first control steps.",
+      "If yield/fruit quality in healthy is clearly dropping."
+    ],
+    "do_not": [
+      "Do not over-apply chemicals without confirming disease type.",
+      "Do not move infected plant material to clean areas."
+    ],
+    "note": "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    "_extended_version": 3,
+    "_alias_of": "Tomato___healthy",
+    "urgency": "Routine monitoring",
+    "causal_agent": "None (Healthy foliage)",
+    "affected_parts": [
+      "Leaves"
+    ],
+    "differential_clues": "Uniform green blade without necrotic rings, pustules, or powdery coating.",
+    "organic_management": [
+      "Maintain compost-rich soil, drip irrigation, and weekly scouting."
+    ],
+    "targeted_control": [
+      "No chemical intervention needed."
+    ]
+  }
+}

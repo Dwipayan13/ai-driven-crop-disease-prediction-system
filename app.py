@@ -1,0 +1,2794 @@
+from flask import Flask, request, jsonify, render_template
+from flask_cors import CORS
+import numpy as np
+from PIL import Image, UnidentifiedImageError
+import io
+import cv2
+import tensorflow as tf
+import os
+import json
+import base64
+import tempfile
+import threading
+from datetime import datetime, timezone
+from collections import deque
+import requests as pyrequests
+try:
+    from keras.applications.mobilenet_v2 import preprocess_input as mobilenet_preprocess_input
+except (ImportError, ModuleNotFoundError):
+    mobilenet_preprocess_input = tf.keras.applications.mobilenet_v2.preprocess_input
+
+app = Flask(__name__)
+CORS(app)
+
+# Global variables for model and class names
+model = None
+class_names = [
+    'Apple___Apple_scab', 'Apple___Black_rot', 'Apple___Cedar_apple_rust', 'Apple___healthy',
+    'Blueberry___healthy', 'Cherry___healthy', 'Cherry___Powdery_mildew',
+    'Corn___Cercospora_leaf_spot Gray_leaf_spot', 'Corn___Common_rust', 'Corn___healthy', 'Corn___Northern_Leaf_Blight',
+    'Grape___Black_rot', 'Grape___Esca_(Black_Measles)', 'Grape___healthy', 'Grape___Leaf_blight_(Isariopsis_Leaf_Spot)',
+    'Orange___Haunglongbing_(Citrus_greening)', 'Peach___Bacterial_spot', 'Peach___healthy',
+    'Pepper,_bell___Bacterial_spot', 'Pepper,_bell___healthy', 'Potato___Early_blight', 'Potato___healthy', 'Potato___Late_blight',
+    'Raspberry___healthy', 'Soybean___healthy', 'Squash___Powdery_mildew',
+    'Strawberry___healthy', 'Strawberry___Leaf_scorch', 'Tomato___Bacterial_spot', 'Tomato___Early_blight',
+    'Tomato___Late_blight', 'Tomato___Leaf_Mold', 'Tomato___Septoria_leaf_spot', 'Tomato___Spider_mites Two-spotted_spider_mite',
+    'Tomato___Target_Spot', 'Tomato___Tomato_Yellow_Leaf_Curl_Virus', 'Tomato___Tomato_mosaic_virus', 'Tomato___healthy'
+]
+
+# Global variable for class name mapping (from trained model)
+class_name_mapping = None
+trained_model_class_names = None
+crop_type_to_indices = None  # Mapping: crop_type -> list of class indices
+model_input_size = (224, 224)  # Updated dynamically after model load
+model_preprocess_mode = 'simple_01'  # one of: simple_01, mobilenet_v2, efficientnet_builtin
+
+# Inference tuning knobs
+TEMPERATURE = float(os.environ.get("PRED_TEMPERATURE", "1.15"))  # >1 softens overconfident logits
+UNKNOWN_CONF_THRESHOLD = float(os.environ.get("UNKNOWN_CONF_THRESHOLD", "0.45"))
+UNKNOWN_MARGIN_THRESHOLD = float(os.environ.get("UNKNOWN_MARGIN_THRESHOLD", "0.12"))
+CROP_ROUTING_MIN_PROB = float(os.environ.get("CROP_ROUTING_MIN_PROB", "0.55"))
+SIMILARITY_MIN_SCORE = float(os.environ.get("SIMILARITY_MIN_SCORE", "0.55"))
+SIMILARITY_OVERRIDE_SCORE = float(os.environ.get("SIMILARITY_OVERRIDE_SCORE", "0.70"))
+
+# Optional external AI (vision) second opinion for difficult/unknown cases
+EXTERNAL_AI_API_KEY = os.environ.get("AI_VISION_API_KEY", "").strip()
+EXTERNAL_AI_MODEL = os.environ.get("AI_VISION_MODEL", "gpt-4o-mini").strip()
+EXTERNAL_AI_BASE_URL = os.environ.get("AI_VISION_BASE_URL", "https://api.openai.com/v1/chat/completions").strip()
+EXTERNAL_AI_TIMEOUT_SEC = int(os.environ.get("AI_VISION_TIMEOUT_SEC", "20"))
+EXTERNAL_AI_MIN_CONFIDENCE = float(os.environ.get("AI_VISION_MIN_CONFIDENCE", "0.72"))
+ENABLE_EXTERNAL_AI_OVERRIDE = os.environ.get("ENABLE_EXTERNAL_AI_OVERRIDE", "0").strip().lower() in ("1", "true", "yes")
+STRICT_REQUIRE_PLANT_TYPE = os.environ.get("STRICT_REQUIRE_PLANT_TYPE", "0").strip().lower() in ("1", "true", "yes")
+ENABLE_LOCAL_UNKNOWN_REJECTION = os.environ.get("ENABLE_LOCAL_UNKNOWN_REJECTION", "1").strip().lower() in ("1", "true", "yes")
+UNKNOWN_REVIEW_LABEL = os.environ.get("UNKNOWN_REVIEW_LABEL", "Unknown___Needs_Review").strip() or "Unknown___Needs_Review"
+
+# Optional class-specific confidence thresholds (override UNKNOWN_CONF_THRESHOLD by class label)
+CLASS_CONF_THRESHOLDS = {
+    # Example overrides (can tune later with validation data)
+    'Tomato___Leaf_Mold': 0.50,
+    'Tomato___Septoria_leaf_spot': 0.50,
+    'Corn___Cercospora_leaf_spot Gray_leaf_spot': 0.50,
+}
+
+# Initialize Database Manager
+from database_manager import DatabaseManager
+from external_db_manager import ExternalDatabaseManager
+from image_saver import ImageSaver
+db = DatabaseManager()
+external_db = ExternalDatabaseManager(db)
+image_saver = ImageSaver()
+
+# Initialize predictors globally to avoid reloading on every request
+print("Initializing AI models...")
+from optimized_similarity import OptimizedSimilarityPredictor
+from improved_predictor import ImprovedPredictor
+
+# Heavy helpers are lazy-loaded to speed up server startup
+similarity_predictor = None
+improved_predictor = None
+recent_predictions = deque(maxlen=20)
+_model_lock = threading.Lock()
+
+
+def ensure_model_loaded():
+    """Thread-safe lazy loader so WSGI servers (gunicorn/flask) also load the model."""
+    if model is not None:
+        return True
+    with _model_lock:
+        if model is not None:
+            return True
+        return load_crop_disease_model()
+
+# Optional extra disease descriptions from JSON file
+# We auto-generate `disease_info_extended.json` once so every class has richer fields.
+DISEASE_INFO_JSON = {}
+_DISEASE_INFO_SOURCE = 'disease_info_extended.json' if os.path.exists('disease_info_extended.json') else 'disease_info.json'
+try:
+    if os.path.exists(_DISEASE_INFO_SOURCE):
+        with open(_DISEASE_INFO_SOURCE, 'r', encoding='utf-8') as f:
+            DISEASE_INFO_JSON = json.load(f) or {}
+except Exception:
+    DISEASE_INFO_JSON = {}
+
+
+def get_disease_json_info(class_name: str):
+    """Get disease info from JSON, lazily upgrading to extended JSON when available."""
+    global DISEASE_INFO_JSON, _DISEASE_INFO_SOURCE
+    if not class_name:
+        return None
+
+    # If we started before `disease_info_extended.json` existed, upgrade on demand.
+    try:
+        if os.path.exists('disease_info_extended.json') and _DISEASE_INFO_SOURCE != 'disease_info_extended.json':
+            with open('disease_info_extended.json', 'r', encoding='utf-8') as f:
+                DISEASE_INFO_JSON = json.load(f) or {}
+            _DISEASE_INFO_SOURCE = 'disease_info_extended.json'
+    except Exception:
+        pass
+
+    if isinstance(DISEASE_INFO_JSON, dict):
+        return DISEASE_INFO_JSON.get(class_name)
+    return None
+
+
+def _class_to_crop_and_problem(class_name: str):
+    if not class_name:
+        return "Unknown", "Unknown"
+    if "___" in class_name:
+        crop, problem = class_name.split("___", 1)
+        return crop.strip(), problem.strip()
+    return class_name.strip(), "Unknown"
+
+
+def _infer_problem_type(class_name: str):
+    label = (class_name or "").lower()
+    if "healthy" in label:
+        return "Healthy"
+    if "virus" in label:
+        return "Viral"
+    if "bacterial" in label:
+        return "Bacterial"
+    if "mite" in label or "mites" in label:
+        return "Pest"
+    if any(k in label for k in ("rust", "blight", "mold", "rot", "scab", "spot", "mildew", "leaf_blight", "cercospora")):
+        return "Fungal"
+    return "Other / Unknown"
+
+
+def _infer_severity(class_name: str):
+    label = (class_name or "").lower()
+    if "healthy" in label:
+        return "None"
+    if any(k in label for k in ("late_blight", "haunglongbing", "yellow_leaf_curl_virus")):
+        return "High"
+    if any(k in label for k in ("mosaic_virus", "black_rot", "esca")):
+        return "Medium-High"
+    return "Medium"
+
+
+def _infer_urgency(class_name: str, severity: str):
+    label = (class_name or "").lower()
+    if "healthy" in label:
+        return "Routine monitoring"
+    if any(k in label for k in ("late_blight", "haunglongbing", "yellow_leaf_curl_virus")):
+        return "Immediate (within 24 hours)"
+    if severity in ("High", "Medium-High", "Medium–High"):
+        return "Prompt (1–3 days)"
+    return "Moderate (within 3–7 days)"
+
+
+def _infer_causal_agent(class_name: str, problem_type: str):
+    agents = {
+        "Apple___Apple_scab": "Venturia inaequalis (Fungus)",
+        "Apple___Black_rot": "Botryosphaeria obtusa (Fungus)",
+        "Apple___Cedar_apple_rust": "Gymnosporangium juniperi-virginianae (Fungus)",
+        "Cherry___Powdery_mildew": "Podosphaera clandestina (Fungus)",
+        "Corn___Cercospora_leaf_spot Gray_leaf_spot": "Cercospora zeae-maydis (Fungus)",
+        "Corn___Common_rust": "Puccinia sorghi (Fungus)",
+        "Corn___Northern_Leaf_Blight": "Exserohilum turcicum (Fungus)",
+        "Grape___Black_rot": "Guignardia bidwellii (Fungus)",
+        "Grape___Esca_(Black_Measles)": "Phaeoacremonium / Phaeomoniella complex (Fungal trunk complex)",
+        "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)": "Pseudocercospora vitis (Fungus)",
+        "Orange___Haunglongbing_(Citrus_greening)": "Candidatus Liberibacter asiaticus (Phloem-limited bacterium)",
+        "Peach___Bacterial_spot": "Xanthomonas arboricola pv. pruni (Bacterium)",
+        "Pepper,_bell___Bacterial_spot": "Xanthomonas euvesicatoria / campestris (Bacterium)",
+        "Potato___Early_blight": "Alternaria solani (Fungus)",
+        "Potato___Late_blight": "Phytophthora infestans (Oomycete water mold)",
+        "Squash___Powdery_mildew": "Podosphaera xanthii / Erysiphe cichoracearum (Fungus)",
+        "Strawberry___Leaf_scorch": "Diplocarpon earlianum (Fungus)",
+        "Tomato___Bacterial_spot": "Xanthomonas perforans / vesicatoria (Bacterium)",
+        "Tomato___Early_blight": "Alternaria solani (Fungus)",
+        "Tomato___Late_blight": "Phytophthora infestans (Oomycete water mold)",
+        "Tomato___Leaf_Mold": "Passalora fulva (Fungus)",
+        "Tomato___Septoria_leaf_spot": "Septoria lycopersici (Fungus)",
+        "Tomato___Spider_mites Two-spotted_spider_mite": "Tetranychus urticae (Two-spotted spider mite)",
+        "Tomato___Target_Spot": "Corynespora cassiicola (Fungus)",
+        "Tomato___Tomato_Yellow_Leaf_Curl_Virus": "Tomato yellow leaf curl virus (Begomovirus, whitefly-borne)",
+        "Tomato___Tomato_mosaic_virus": "Tomato mosaic virus (Tobamovirus, contact-transmitted)",
+    }
+    if class_name in agents:
+        return agents[class_name]
+    if problem_type == "Healthy":
+        return "None (Healthy foliage)"
+    return f"Suspected {problem_type.lower()} pathogen or stressor"
+
+
+def enrich_disease_info(class_name: str, info: dict):
+    """Add richer, evaluator-friendly details with safe defaults."""
+    crop, problem = _class_to_crop_and_problem(class_name)
+    problem_type = _infer_problem_type(class_name)
+    severity = _infer_severity(class_name)
+    urgency = _infer_urgency(class_name, severity)
+    causal_agent = _infer_causal_agent(class_name, problem_type)
+
+    enriched = dict(info or {})
+    enriched.setdefault("crop_type", crop)
+    enriched.setdefault("problem", problem.replace("_", " "))
+    enriched.setdefault("problem_type", problem_type)
+    enriched.setdefault("severity", severity)
+    enriched.setdefault("urgency", urgency)
+    enriched.setdefault("causal_agent", causal_agent)
+    enriched.setdefault("affected_parts", ["Leaves"] if problem_type == "Healthy" else ["Leaves", "Canopy foliage"])
+    enriched.setdefault(
+        "differential_clues",
+        "Uniform green blade without necrotic rings, pustules, or powdery coating."
+        if problem_type == "Healthy"
+        else "Compare lesion border shape, ring patterns, and leaf underside sporulation against runner-up candidates.",
+    )
+
+    # Spread/conditions are generic, meant as guidance (not a substitute for field confirmation).
+    if problem_type == "Healthy":
+        enriched.setdefault(
+            "spread",
+            "Not applicable. The leaf appears healthy based on the model’s training classes.",
+        )
+        enriched.setdefault(
+            "favorable_conditions",
+            ["Continue normal care: balanced nutrition, correct irrigation, and regular scouting."],
+        )
+        enriched.setdefault(
+            "quick_actions",
+            ["Keep monitoring weekly.", "Maintain sanitation: remove old/dead leaves.", "Avoid unnecessary sprays."],
+        )
+        enriched.setdefault(
+            "organic_management",
+            ["Maintain compost-rich soil, drip irrigation, and weekly scouting."],
+        )
+        enriched.setdefault(
+            "targeted_control",
+            ["No chemical intervention needed."],
+        )
+        enriched.setdefault(
+            "when_to_seek_help",
+            ["If new spots/spreading lesions appear, or if the plant shows rapid wilting/stunting."],
+        )
+    else:
+        enriched.setdefault(
+            "spread",
+            "Often spreads via splashing water, wind-blown spores/insects, contaminated tools, or infected plant debris.",
+        )
+        enriched.setdefault(
+            "favorable_conditions",
+            [
+                "High humidity / leaf wetness for long periods",
+                "Overcrowded plants with poor airflow",
+                "Overhead irrigation and frequent rain",
+            ],
+        )
+        enriched.setdefault(
+            "quick_actions",
+            [
+                "Remove heavily infected leaves (do not compost).",
+                "Improve airflow (spacing/pruning) and water at soil level.",
+                "Start a suitable control program (fungicide/bactericide/insect control) based on the problem type.",
+            ],
+        )
+        enriched.setdefault(
+            "organic_management",
+            [
+                "Prune lower/infected foliage and dispose away from the bed.",
+                "Mulch soil to prevent rain splash and water only at the root zone.",
+                "Use approved bio-controls (e.g., sulfur, copper, or neem/soap depending on pathogen/pest).",
+            ],
+        )
+        enriched.setdefault(
+            "targeted_control",
+            list(enriched.get("treatment") or ["Apply labeled targeted control after confirming symptom match."]),
+        )
+        enriched.setdefault(
+            "when_to_seek_help",
+            [
+                "If symptoms spread rapidly in 24–72 hours.",
+                "If most of the plant canopy is affected.",
+                "If you need confirmation for pesticide selection or large-scale field management.",
+            ],
+        )
+
+    enriched.setdefault(
+        "do_not",
+        [
+            "Do not over-spray without identifying the problem type.",
+            "Do not water foliage late in the day (reduces drying time).",
+        ],
+    )
+    enriched.setdefault(
+        "note",
+        "This is AI-assisted guidance from image-based classification. For critical decisions, confirm with local agronomy/extension advice.",
+    )
+    return enriched
+
+
+def _specific_details_for_class(class_name: str) -> dict:
+    """
+    Disease-specific guidance (spread/conditions/actions) for PlantVillage classes.
+    This prevents the "More details" section from looking identical across diseases.
+    """
+    c = (class_name or "").strip()
+    lc = c.lower()
+
+    # Healthy classes: consistent but still specific.
+    if "___healthy" in lc:
+        crop, _ = _class_to_crop_and_problem(c)
+        return {
+            "problem_type": "Healthy",
+            "severity": "None",
+            "spread": "Not applicable. No disease symptoms detected in this training class.",
+            "favorable_conditions": [
+                "Adequate sunlight and airflow",
+                "Balanced irrigation (avoid water stress)",
+                "Balanced nutrition (avoid excess nitrogen)",
+            ],
+            "quick_actions": [
+                "Keep monitoring weekly for new spots or pests.",
+                "Remove old/dead leaves and keep the area clean.",
+                "Water at soil level when possible.",
+            ],
+            "when_to_seek_help": [
+                f"If {crop} leaves begin showing rapid spots, mold growth, wilting, or stunting.",
+            ],
+            "do_not": [
+                "Do not spray pesticides/fungicides without a clear need.",
+                "Do not overwater (root stress can mimic disease).",
+            ],
+        }
+
+    # Hand-tuned, class-specific guidance for the most common 38 classes.
+    # (Short, actionable and distinct per class; not a substitute for local agronomy advice.)
+    SPECIAL = {
+        "Apple___Apple_scab": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Spores survive on fallen leaves; spread by rain splash and wind during cool, wet spring weather.",
+            "favorable_conditions": ["Cool (10–20°C), wet spring", "Long leaf wetness periods", "Dense canopy / poor airflow"],
+            "quick_actions": ["Remove fallen leaves/mummified fruit", "Prune to open canopy", "Apply scab fungicide early season (bud break to petal fall)"],
+            "when_to_seek_help": ["If repeated infections occur yearly despite sanitation and sprays."],
+            "do_not": ["Do not leave infected leaf litter under the tree."],
+        },
+        "Apple___Black_rot": {
+            "problem_type": "Fungal",
+            "severity": "Medium–High",
+            "spread": "Overwinters in cankers and mummified fruit; spores spread by rain and wind to leaves and fruit.",
+            "favorable_conditions": ["Warm, humid weather", "Wounds on fruit/branches", "Poor sanitation"],
+            "quick_actions": ["Prune cankers and dead wood", "Remove mummified fruit", "Protect fruit with fungicide during infection periods"],
+            "when_to_seek_help": ["If cankers are extensive or trunk is affected."],
+            "do_not": ["Do not keep infected fruit on the tree or ground."],
+        },
+        "Apple___Cedar_apple_rust": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Requires juniper/cedar host; spores move from cedar galls to apple leaves in spring via wind.",
+            "favorable_conditions": ["Wet spring weather", "Nearby juniper/cedar hosts", "Susceptible varieties"],
+            "quick_actions": ["Apply rust fungicide at pink stage and after bloom", "Remove nearby galls if feasible", "Use resistant varieties when replanting"],
+            "when_to_seek_help": ["If nearby cedar hosts are widespread (landscape-level management)."],
+            "do_not": ["Do not rely on late sprays after heavy spotting appears."],
+        },
+        "Cherry___Powdery_mildew": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Airborne spores spread between leaves; thrives without free water but with high humidity.",
+            "favorable_conditions": ["Warm days, cool nights", "Shaded/dense canopy", "Moderate–high humidity"],
+            "quick_actions": ["Prune for airflow", "Remove heavily infected leaves", "Use sulfur/systemic fungicide as labeled"],
+            "when_to_seek_help": ["If infections persist in multiple flushes or fruit is affected."],
+            "do_not": ["Do not apply sulfur in very hot conditions (risk of burn)."],
+        },
+        "Corn___Cercospora_leaf_spot Gray_leaf_spot": {
+            "problem_type": "Fungal",
+            "severity": "Medium–High",
+            "spread": "Survives on corn residue; spores spread by wind and rain splash within fields.",
+            "favorable_conditions": ["Warm, humid weather", "Continuous corn with heavy residue", "Dense canopy"],
+            "quick_actions": ["Rotate away from corn", "Manage residue (tillage where appropriate)", "Consider fungicide near tasseling if risk is high"],
+            "when_to_seek_help": ["If lesions appear early and rapidly increase before tasseling."],
+            "do_not": ["Do not ignore early disease in high-residue continuous corn."],
+        },
+        "Corn___Common_rust": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Wind-blown spores from regional sources; spreads leaf-to-leaf under suitable weather.",
+            "favorable_conditions": ["Cool–moderate temps", "Dewy mornings/high humidity", "Susceptible hybrids"],
+            "quick_actions": ["Scout upper canopy", "Use resistant hybrids next season", "Fungicide only if severe and early"],
+            "when_to_seek_help": ["If pustules are dense and plants are young (yield risk)."],
+            "do_not": ["Do not overuse fungicide when rust pressure is low."],
+        },
+        "Corn___Northern_Leaf_Blight": {
+            "problem_type": "Fungal",
+            "severity": "Medium–High",
+            "spread": "Residue-borne spores spread by wind/rain; lesions expand quickly in humid weather.",
+            "favorable_conditions": ["Moderate temperatures", "High humidity/leaf wetness", "Susceptible hybrids"],
+            "quick_actions": ["Rotate crops", "Use resistant hybrids", "Fungicide if early onset and rapid spread"],
+            "when_to_seek_help": ["If lesions reach ear leaf before grain fill."],
+            "do_not": ["Do not plant susceptible hybrids back-to-back in high-residue fields."],
+        },
+        "Grape___Black_rot": {
+            "problem_type": "Fungal",
+            "severity": "Medium–High",
+            "spread": "Overwinters in mummified berries; spores spread by rain splash/wind to leaves and clusters.",
+            "favorable_conditions": ["Warm, wet weather", "Dense canopy", "Poor sanitation (mummies)"],
+            "quick_actions": ["Remove mummified berries", "Prune/trellis for airflow", "Fungicide from bloom through fruit set if risk is high"],
+            "when_to_seek_help": ["If cluster infection is widespread (crop loss risk)."],
+            "do_not": ["Do not leave mummies on vines or the ground."],
+        },
+        "Grape___Esca_(Black_Measles)": {
+            "problem_type": "Fungal",
+            "severity": "Medium–High",
+            "spread": "Trunk disease enters via pruning wounds; progresses inside wood over seasons.",
+            "favorable_conditions": ["Large pruning wounds", "Older vines", "Stress (drought/poor nutrition)"],
+            "quick_actions": ["Remove dead arms/wood", "Protect pruning wounds", "Improve vine vigor (water/nutrition)"],
+            "when_to_seek_help": ["If multiple vines show chronic decline (trunk disease management)."],
+            "do_not": ["Do not make large pruning cuts during wet periods without protection."],
+        },
+        "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Spores spread by rain splash and wind; survives on infected leaves and debris.",
+            "favorable_conditions": ["Humid weather", "Poor airflow", "Overhead irrigation"],
+            "quick_actions": ["Remove infected leaves when feasible", "Improve canopy airflow", "Protectant fungicide if severe"],
+            "when_to_seek_help": ["If defoliation becomes significant and repeats yearly."],
+            "do_not": ["Do not keep dense canopy that stays wet for long."],
+        },
+        "Orange___Haunglongbing_(Citrus_greening)": {
+            "problem_type": "Bacterial",
+            "severity": "High",
+            "spread": "Spread by Asian citrus psyllid; also through infected planting material (grafts/trees).",
+            "favorable_conditions": ["Presence of psyllids", "Warm citrus-growing climates", "Unmanaged infected trees nearby"],
+            "quick_actions": ["Confirm with lab/extension if suspected", "Control psyllids aggressively", "Remove infected trees as recommended locally"],
+            "when_to_seek_help": ["Immediately—HLB requires expert/extension guidance and coordinated management."],
+            "do_not": ["Do not move plant material from infected areas.", "Do not delay psyllid control."],
+        },
+        "Peach___Bacterial_spot": {
+            "problem_type": "Bacterial",
+            "severity": "Medium",
+            "spread": "Bacteria spread by rain splash and wind-driven rain; enters through natural openings and wounds.",
+            "favorable_conditions": ["Warm, wet weather", "Overhead irrigation", "Susceptible cultivars"],
+            "quick_actions": ["Avoid overhead irrigation", "Copper sprays as labeled (timing matters)", "Prune for airflow and rapid drying"],
+            "when_to_seek_help": ["If fruit infection is high or defoliation is severe."],
+            "do_not": ["Do not apply excessive copper (phytotoxicity risk)."],
+        },
+        "Pepper,_bell___Bacterial_spot": {
+            "problem_type": "Bacterial",
+            "severity": "Medium–High",
+            "spread": "Seed/transplant-borne and spreads by splashing water, tools, and handling when wet.",
+            "favorable_conditions": ["Warm, humid weather", "Overhead watering", "Working plants while wet"],
+            "quick_actions": ["Use clean seed/transplants", "Copper + mancozeb programs as labeled", "Avoid handling wet plants"],
+            "when_to_seek_help": ["If the disease spreads rapidly across beds/plots."],
+            "do_not": ["Do not reuse contaminated trays/tools without disinfection."],
+        },
+        "Potato___Early_blight": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Survives on debris; spores spread by wind and rain splash; starts on older leaves.",
+            "favorable_conditions": ["Warm weather", "Alternating wet/dry periods", "Nutrient stress"],
+            "quick_actions": ["Remove lower infected leaves", "Maintain nutrition (avoid stress)", "Protectant fungicide program if needed"],
+            "when_to_seek_help": ["If lesions move rapidly into upper canopy before tuber bulking."],
+            "do_not": ["Do not leave infected debris in field after harvest."],
+        },
+        "Potato___Late_blight": {
+            "problem_type": "Fungal",
+            "severity": "High",
+            "spread": "Airborne sporangia spread quickly in cool, wet weather; can infect foliage and tubers.",
+            "favorable_conditions": ["Cool (10–20°C), wet weather", "Fog/dew/long leaf wetness", "Nearby infected fields/cull piles"],
+            "quick_actions": ["Act immediately: apply late blight fungicide", "Remove/kill vines if severe", "Avoid irrigating foliage; protect tubers"],
+            "when_to_seek_help": ["Immediately—late blight can destroy crop rapidly."],
+            "do_not": ["Do not keep cull piles exposed.", "Do not delay treatment when suspected."],
+        },
+        "Squash___Powdery_mildew": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Airborne spores spread easily between plants; can occur without free water.",
+            "favorable_conditions": ["Warm days/cool nights", "Shaded leaves", "Crowded vines"],
+            "quick_actions": ["Increase airflow (train/prune)", "Remove badly infected leaves", "Fungicide/biocontrol sprays as labeled"],
+            "when_to_seek_help": ["If leaves die back quickly causing fruit sunscald."],
+            "do_not": ["Do not apply oils close to sulfur sprays (burn risk)."],
+        },
+        "Strawberry___Leaf_scorch": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Spores spread by splashing water and contaminated tools; survives on old leaves.",
+            "favorable_conditions": ["Warm, humid conditions", "Overhead irrigation", "Dense plantings"],
+            "quick_actions": ["Remove old/infected leaves", "Improve airflow", "Fungicide if needed and permitted"],
+            "when_to_seek_help": ["If repeated defoliation reduces fruiting significantly."],
+            "do_not": ["Do not keep wet foliage for long periods."],
+        },
+        "Tomato___Bacterial_spot": {
+            "problem_type": "Bacterial",
+            "severity": "Medium–High",
+            "spread": "Seed/transplant-borne; spreads by splash, tools, and handling wet foliage.",
+            "favorable_conditions": ["Warm, wet weather", "Overhead irrigation", "High wind-driven rain"],
+            "quick_actions": ["Avoid overhead watering", "Copper-based sprays as labeled", "Remove heavily infected leaves and sanitize tools"],
+            "when_to_seek_help": ["If fruit lesions are widespread or spread is rapid."],
+            "do_not": ["Do not work plants when wet."],
+        },
+        "Tomato___Early_blight": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Residue-borne spores splash up from soil; begins on lower leaves and moves upward.",
+            "favorable_conditions": ["Warm weather", "Leaf wetness from rain/irrigation", "Stressed plants"],
+            "quick_actions": ["Mulch to reduce soil splash", "Remove infected lower leaves", "Fungicide program if progressing"],
+            "when_to_seek_help": ["If defoliation progresses quickly during fruiting."],
+            "do_not": ["Do not leave infected debris or volunteer plants."],
+        },
+        "Tomato___Late_blight": {
+            "problem_type": "Fungal",
+            "severity": "High",
+            "spread": "Airborne sporangia spread rapidly; infects leaves, stems, and fruit in cool, wet weather.",
+            "favorable_conditions": ["Cool, wet conditions", "Long leaf wetness", "Nearby infected plantings"],
+            "quick_actions": ["Treat immediately with late blight fungicide", "Remove infected plants if severe", "Do not compost infected material"],
+            "when_to_seek_help": ["Immediately—can wipe out tomatoes quickly."],
+            "do_not": ["Do not delay control once suspected."],
+        },
+        "Tomato___Leaf_Mold": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Spores spread in humid environments; common in greenhouses/high humidity.",
+            "favorable_conditions": ["High humidity (>85%)", "Poor ventilation", "Leaf wetness/condensation"],
+            "quick_actions": ["Improve ventilation and reduce humidity", "Remove infected leaves", "Fungicide if needed"],
+            "when_to_seek_help": ["If greenhouse outbreaks recur frequently."],
+            "do_not": ["Do not keep foliage wet overnight."],
+        },
+        "Tomato___Septoria_leaf_spot": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Spores splash from soil/debris; starts low and moves upward under wet conditions.",
+            "favorable_conditions": ["Frequent rain/overhead watering", "Warm temperatures", "Dense foliage"],
+            "quick_actions": ["Remove lower infected leaves", "Mulch to reduce splash", "Protectant fungicide as labeled"],
+            "when_to_seek_help": ["If defoliation becomes heavy and fruit sunscald risk increases."],
+            "do_not": ["Do not reuse contaminated stakes/cages without cleaning."],
+        },
+        "Tomato___Spider_mites Two-spotted_spider_mite": {
+            "problem_type": "Pest",
+            "severity": "Medium–High",
+            "spread": "Mites spread by wind, tools, and plant-to-plant contact; outbreaks explode in hot, dry weather.",
+            "favorable_conditions": ["Hot, dry conditions", "Dusty environments", "Stressed plants"],
+            "quick_actions": ["Check leaf undersides for mites/webbing", "Increase humidity / wash leaves with water", "Use miticides/insecticidal soap as labeled"],
+            "when_to_seek_help": ["If webs are visible and leaves bronze quickly (fast population growth)."],
+            "do_not": ["Do not use broad-spectrum insecticides that kill beneficial predators unnecessarily."],
+        },
+        "Tomato___Target_Spot": {
+            "problem_type": "Fungal",
+            "severity": "Medium",
+            "spread": "Spores spread by wind and splashing water; survives on crop residue.",
+            "favorable_conditions": ["Warm, humid weather", "Leaf wetness", "Dense canopy"],
+            "quick_actions": ["Improve airflow", "Remove infected leaves", "Fungicide program if increasing"],
+            "when_to_seek_help": ["If fruit lesions increase near harvest."],
+            "do_not": ["Do not keep dense, wet foliage."],
+        },
+        "Tomato___Tomato_Yellow_Leaf_Curl_Virus": {
+            "problem_type": "Viral",
+            "severity": "High",
+            "spread": "Transmitted by whiteflies; spreads quickly between plants, especially in warm climates.",
+            "favorable_conditions": ["Whitefly pressure", "Warm temperatures", "Weed hosts nearby"],
+            "quick_actions": ["Control whiteflies (traps/insecticides as labeled)", "Remove severely infected plants", "Use resistant varieties next season"],
+            "when_to_seek_help": ["If many plants show curling/stunting (vector outbreak)."],
+            "do_not": ["Do not move infected plants to new areas."],
+        },
+        "Tomato___Tomato_mosaic_virus": {
+            "problem_type": "Viral",
+            "severity": "Medium–High",
+            "spread": "Spreads mechanically via hands/tools and contaminated plant material; very stable virus.",
+            "favorable_conditions": ["Handling plants frequently", "Shared tools", "Infected transplants"],
+            "quick_actions": ["Remove infected plants", "Disinfect tools/hands", "Avoid tobacco handling near plants"],
+            "when_to_seek_help": ["If repeated infections occur despite hygiene measures."],
+            "do_not": ["Do not compost infected plant material.", "Do not reuse trays without disinfection."],
+        },
+    }
+
+    # Normalize a few known label variants (for safety)
+    if c in SPECIAL:
+        return SPECIAL[c]
+
+    # ---------------------------------------------------------------------
+    # Fallback for ALL remaining classes: class-specific generation.
+    # This ensures each class gets unique, meaningful details.
+    # ---------------------------------------------------------------------
+    crop, problem = _class_to_crop_and_problem(c)
+    problem_text = (problem or "Unknown").replace("_", " ").strip()
+    p = problem_text.lower()
+    ptype = _infer_problem_type(c)
+    severity = _infer_severity(c)
+
+    spread = (
+        f"{problem_text} in {crop} usually spreads through contaminated plant debris, "
+        "wind/rain movement, or transfer through tools and handling."
+    )
+    favorable = [
+        f"Field/canopy conditions that favor {problem_text.lower()} progression",
+        "Extended leaf wetness or high humidity",
+        f"Crop stress in {crop} (water/nutrient imbalance)",
+    ]
+    quick = [
+        f"Isolate and remove heavily affected {crop} leaves showing {problem_text.lower()} symptoms.",
+        "Improve airflow and avoid wet foliage where possible.",
+        "Apply class-appropriate control (fungal/bacterial/viral/vector/pest) after confirmation.",
+    ]
+    expert = [
+        f"If {problem_text.lower()} keeps spreading despite first control steps.",
+        f"If yield/fruit quality in {crop} is clearly dropping.",
+    ]
+    do_not = [
+        "Do not over-apply chemicals without confirming disease type.",
+        "Do not move infected plant material to clean areas.",
+    ]
+
+    # Keyword refinements for better specificity across all classes.
+    if "rust" in p:
+        spread = f"{problem_text} spreads mainly via wind-borne spores between leaves and nearby plants."
+        favorable = ["Cool to mild temperatures", "Dew/high humidity", "Susceptible varieties and dense canopy"]
+        quick = ["Scout upper leaves frequently", "Remove heavily infected leaves where feasible", "Use rust-targeting fungicide when threshold is exceeded"]
+    elif "blight" in p:
+        spread = f"{problem_text} can progress quickly through spores moved by wind and splashing water."
+        favorable = ["Frequent rain or overhead irrigation", "Long leaf wetness duration", "Dense canopy with poor drying"]
+        quick = ["Act early at first lesions", "Protect healthy foliage with recommended fungicide", "Reduce leaf wetness and improve drainage/airflow"]
+    elif "spot" in p:
+        spread = f"{problem_text} spreads by splash, wind, tools, and repeated contact in wet fields."
+        favorable = ["Warm-humid weather", "Overhead irrigation", "Frequent handling when leaves are wet"]
+        quick = ["Sanitize tools/hands", "Avoid handling crops while wet", "Remove strongly infected leaves and start targeted control"]
+    elif "rot" in p:
+        spread = f"{problem_text} often originates from infected debris/wounds and expands under humid conditions."
+        favorable = ["High humidity", "Plant wounds/mechanical injury", "Poor sanitation around crop residues"]
+        quick = ["Remove rotted/infected tissue quickly", "Protect against new wounds", "Improve sanitation around plants"]
+    elif "mildew" in p:
+        spread = f"{problem_text} spreads through airborne spores across nearby leaves."
+        favorable = ["Humid air", "Shaded canopy", "Crowded planting"]
+        quick = ["Increase sunlight/air movement", "Remove high-load infected leaves", "Use mildew-targeted sprays as labeled"]
+    elif "mold" in p:
+        spread = f"{problem_text} spreads in humid enclosed canopies via spores."
+        favorable = ["High relative humidity", "Poor ventilation", "Condensation on leaves"]
+        quick = ["Lower humidity", "Ventilate crop canopy/structure", "Remove infected leaves and apply targeted control"]
+    elif "scab" in p:
+        spread = f"{problem_text} usually starts from infected debris and spreads via rain splash."
+        favorable = ["Cool/wet periods", "Frequent rain splash", "Orchard/field sanitation gaps"]
+        quick = ["Clean fallen infected debris", "Open canopy for faster drying", "Use preventive/protective sprays at key growth stages"]
+    elif "virus" in p:
+        spread = f"{problem_text} is commonly vector- or contact-transmitted (e.g., whiteflies/tools/plant material)."
+        favorable = ["High vector pressure", "Presence of alternate hosts/weeds", "Warm conditions supporting vectors"]
+        quick = ["Control vectors immediately", "Rogue severely infected plants", "Use clean planting material and hygiene protocols"]
+        expert = [f"Seek extension/agronomy support early for {problem_text.lower()} containment."]
+        do_not = ["Do not move infected seedlings/transplants.", "Do not delay vector control."]
+    elif "mite" in p:
+        spread = f"{problem_text} spreads by wind, contact, and tools, especially in hot/dry environments."
+        favorable = ["Hot dry weather", "Dusty fields", "Plant stress"]
+        quick = ["Inspect undersides of leaves", "Use miticide/biocontrol strategy", "Reduce plant stress and dust"]
+    elif "greening" in p or "haunglongbing" in p:
+        spread = f"{problem_text} spreads via psyllid vectors and infected propagation material."
+        favorable = ["Vector presence", "Warm climate", "Nearby unmanaged infected hosts"]
+        quick = ["Immediate vector management", "Remove confirmed infected trees as advised", "Use certified clean planting stock"]
+        expert = [f"Immediate expert support is recommended for {problem_text.lower()}."]
+
+    return {
+        "problem_type": ptype,
+        "severity": severity,
+        "spread": spread,
+        "favorable_conditions": favorable,
+        "quick_actions": quick,
+        "when_to_seek_help": expert,
+        "do_not": do_not,
+    }
+
+
+def _resolve_known_class_alias(class_name: str) -> str:
+    """Map dataset-folder aliases/variants to canonical class keys when possible."""
+    c = (class_name or "").strip()
+    alias = {
+        "Apple_scab": "Apple___Apple_scab",
+        "healthy": "Tomato___healthy",
+        "Cherry_(including_sour)___healthy": "Cherry___healthy",
+        "Cherry_(including_sour)___Powdery_mildew": "Cherry___Powdery_mildew",
+        "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot": "Corn___Cercospora_leaf_spot Gray_leaf_spot",
+        "Corn_(maize)___Common_rust_": "Corn___Common_rust",
+        "Corn_(maize)___healthy": "Corn___healthy",
+        "Corn_(maize)___Northern_Leaf_Blight": "Corn___Northern_Leaf_Blight",
+    }
+    return alias.get(c, c)
+
+
+def ensure_extended_disease_info_json():
+    """Create `disease_info_extended.json` (one-time) with enriched details for all classes."""
+    global DISEASE_INFO_JSON, _DISEASE_INFO_SOURCE
+    EXTENDED_SCHEMA_VERSION = 3
+    try:
+        regenerate = False
+        if os.path.exists('disease_info_extended.json'):
+            # Regenerate if we detect an old schema/version without class-specific details.
+            try:
+                with open('disease_info_extended.json', 'r', encoding='utf-8') as f:
+                    existing = json.load(f) or {}
+                if isinstance(existing, dict) and existing:
+                    sample = next(iter(existing.values()))
+                    if not isinstance(sample, dict) or sample.get('_extended_version') != EXTENDED_SCHEMA_VERSION:
+                        regenerate = True
+                    # Also regenerate if any dataset class folder is missing in extended JSON.
+                    data_dir = os.path.join('data', 'train')
+                    if os.path.isdir(data_dir):
+                        class_dirs = [
+                            d for d in os.listdir(data_dir)
+                            if os.path.isdir(os.path.join(data_dir, d))
+                        ]
+                        if any(c not in existing for c in class_dirs):
+                            regenerate = True
+                else:
+                    regenerate = True
+            except Exception:
+                regenerate = True
+        else:
+            regenerate = True
+
+        if not regenerate:
+            return
+        # Prefer base disease_info.json as source when upgrading schema
+        source_info = DISEASE_INFO_JSON
+        if os.path.exists('disease_info.json'):
+            try:
+                with open('disease_info.json', 'r', encoding='utf-8') as bf:
+                    base_json = json.load(bf) or {}
+                if isinstance(base_json, dict) and base_json:
+                    merged_src = dict(source_info or {})
+                    merged_src.update(base_json)
+                    source_info = merged_src
+            except Exception:
+                pass
+        if not isinstance(source_info, dict) or not source_info:
+            return
+        enriched_all = {}
+        for k, v in source_info.items():
+            if isinstance(v, dict):
+                base = dict(v)
+                base.update(_specific_details_for_class(k))
+                enriched = enrich_disease_info(k, base)
+                enriched['_extended_version'] = EXTENDED_SCHEMA_VERSION
+                enriched_all[k] = enriched
+
+        # Ensure every dataset class folder has an entry (including aliases/variants).
+        try:
+            data_dir = os.path.join('data', 'train')
+            if os.path.isdir(data_dir):
+                class_dirs = sorted([
+                    d for d in os.listdir(data_dir)
+                    if os.path.isdir(os.path.join(data_dir, d))
+                ])
+                for raw_key in class_dirs:
+                    if raw_key in enriched_all:
+                        continue
+                    canonical = _resolve_known_class_alias(raw_key)
+                    if canonical in enriched_all:
+                        # Clone canonical details under raw dataset class key.
+                        alias_info = dict(enriched_all[canonical])
+                        alias_info['name'] = alias_info.get('name', raw_key.replace('_', ' ').title())
+                        alias_info['problem'] = _class_to_crop_and_problem(raw_key)[1].replace('_', ' ')
+                        alias_info['_extended_version'] = EXTENDED_SCHEMA_VERSION
+                        alias_info['_alias_of'] = canonical
+                        enriched_all[raw_key] = alias_info
+                    else:
+                        # Build fresh details if canonical key is also missing.
+                        fresh = enrich_disease_info(raw_key, {
+                            'name': raw_key.replace('_', ' ').title(),
+                            'description': f'Disease profile for {raw_key.replace("_", " ")}.',
+                            'symptoms': ['Leaf spots/discoloration', 'Reduced plant vigor'],
+                            'treatment': ['Remove infected tissue', 'Apply targeted control after confirmation'],
+                            'prevention': ['Crop sanitation', 'Airflow and irrigation management'],
+                        })
+                        fresh.update(_specific_details_for_class(raw_key))
+                        fresh = enrich_disease_info(raw_key, fresh)
+                        fresh['_extended_version'] = EXTENDED_SCHEMA_VERSION
+                        enriched_all[raw_key] = fresh
+        except Exception as alias_err:
+            print(f"Warning: could not include dataset class aliases: {alias_err}")
+
+        if not enriched_all:
+            return
+        with open('disease_info_extended.json', 'w', encoding='utf-8') as f:
+            json.dump(enriched_all, f, indent=2, ensure_ascii=False)
+        DISEASE_INFO_JSON = enriched_all
+        _DISEASE_INFO_SOURCE = 'disease_info_extended.json'
+        print("Generated disease_info_extended.json with disease-specific enriched details for all classes")
+    except Exception as e:
+        print(f"Warning: could not generate disease_info_extended.json: {e}")
+
+
+def ensure_helpers(load_similarity=False, load_improved=False):
+    """Lazy-load heavy helper predictors only when needed."""
+    global similarity_predictor, improved_predictor
+
+    if load_similarity and similarity_predictor is None:
+        try:
+            print("Lazy-loading similarity predictor...")
+            similarity_predictor = OptimizedSimilarityPredictor()
+            print("Similarity predictor ready")
+        except Exception as e:
+            print(f"Error initializing similarity predictor: {e}")
+            similarity_predictor = None
+
+    if load_improved and improved_predictor is None:
+        try:
+            print("Lazy-loading improved predictor...")
+            improved_predictor = ImprovedPredictor()
+            print("Improved predictor ready")
+        except Exception as e:
+            print(f"Error initializing improved predictor: {e}")
+            improved_predictor = None
+
+def build_crop_type_mapping():
+    """Build mapping from crop type to list of class indices"""
+    global crop_type_to_indices
+    
+    crop_type_to_indices = {}
+    
+    # Use trained class names if available, otherwise use default class_names
+    classes_to_use = trained_model_class_names if trained_model_class_names else class_names
+    
+    for idx, class_name in enumerate(classes_to_use):
+        # Extract crop type (part before ___)
+        if '___' in class_name:
+            crop_type = class_name.split('___')[0].strip()
+            # Handle special cases
+            if crop_type.startswith('Pepper') or crop_type == 'Pepper,_bell':
+                crop_type = 'Pepper'
+            elif crop_type.startswith('Cherry') or 'Cherry' in crop_type:
+                crop_type = 'Cherry'
+            elif crop_type.startswith('Corn') or 'Corn' in crop_type or crop_type.startswith('Corn_(maize)'):
+                crop_type = 'Corn'
+        else:
+            # For classes without ___, use the whole name
+            crop_type = class_name.split()[0] if ' ' in class_name else class_name
+        
+        # Normalize crop type (capitalize first letter)
+        crop_type = crop_type.capitalize()
+        
+        if crop_type not in crop_type_to_indices:
+            crop_type_to_indices[crop_type] = []
+        crop_type_to_indices[crop_type].append(idx)
+    
+    print(f"Built crop type mapping: {len(crop_type_to_indices)} crop types")
+    for crop, indices in crop_type_to_indices.items():
+        print(f"  {crop}: {len(indices)} classes (indices: {indices})")
+
+def load_crop_disease_model():
+    """Load the pre-trained crop disease prediction model"""
+    global model, class_names, class_name_mapping, trained_model_class_names, model_input_size, model_preprocess_mode
+    try:
+        # First, try to load the trained model
+        trained_model_path = 'models/trained_crop_disease_model.h5'
+        class_names_path = 'models/class_names.json'
+        
+        if os.path.exists(trained_model_path) and os.path.exists(class_names_path):
+            print("Loading trained model from PlantVillage dataset...")
+            try:
+                # Load class information from training
+                with open(class_names_path, 'r') as f:
+                    class_info = json.load(f)
+                
+                # Load the trained model
+                try:
+                    # Try loading with custom objects for metrics
+                    custom_objects = {
+                        'TopKCategoricalAccuracy': tf.keras.metrics.TopKCategoricalAccuracy
+                    }
+                    model = tf.keras.models.load_model(trained_model_path, custom_objects=custom_objects, compile=True)
+                except Exception as load_error:
+                    print(f"Error loading model: {load_error}")
+                    # Try loading without compiling first
+                    try:
+                        model = tf.keras.models.load_model(trained_model_path, compile=False)
+                        # Recompile with same metrics as training
+                        model.compile(
+                            optimizer=tf.keras.optimizers.Adam(learning_rate=0.001),
+                            loss='categorical_crossentropy',
+                            metrics=['accuracy', tf.keras.metrics.TopKCategoricalAccuracy(k=3, name='top_3_accuracy')]
+                        )
+                    except Exception as alt_error:
+                        print(f"Alternative loading also failed: {alt_error}")
+                        raise load_error
+                
+                # Extract class information
+                trained_model_class_names = class_info.get('app_class_names', class_info.get('dataset_class_names', []))
+                raw_mapping = class_info.get('class_index_mapping', {})
+                if isinstance(raw_mapping, dict):
+                    normalized_mapping = {}
+                    for k, v in raw_mapping.items():
+                        try:
+                            normalized_mapping[int(k)] = v
+                        except (TypeError, ValueError):
+                            normalized_mapping[k] = v
+                    class_name_mapping = normalized_mapping
+                else:
+                    class_name_mapping = {}
+                
+                # If we have a mapping, use it; otherwise try to match class names
+                if class_name_mapping and len(trained_model_class_names) > 0:
+                    print(f"Loaded class mapping: {len(trained_model_class_names)} classes")
+                    print("Class mapping available for prediction translation")
+                elif len(trained_model_class_names) == len(class_names):
+                    # Check if they match
+                    matches = sum(1 for t, a in zip(trained_model_class_names, class_names) if t == a)
+                    if matches / len(class_names) > 0.8:  # 80% match threshold
+                        class_names = trained_model_class_names
+                        print(f"Using trained model class names ({len(class_names)} classes)")
+                    else:
+                        print("Warning: Class names don't match perfectly. Using app class names.")
+                        print(f"Trained: {len(trained_model_class_names)}, App: {len(class_names)}")
+                else:
+                    print(f"Warning: Class count mismatch. Trained: {len(trained_model_class_names)}, App: {len(class_names)}")
+                    print("Using app class names. Model predictions will be mapped.")
+                
+                print("Trained model loaded successfully!")
+                print(f"Model ready for {len(class_names)} disease classes")
+                print(f"Model input shape: {model.input_shape}")
+                print(f"Model output shape: {model.output_shape}")
+                if model.input_shape and len(model.input_shape) >= 3:
+                    input_h = model.input_shape[1]
+                    input_w = model.input_shape[2]
+                    if input_h and input_w:
+                        model_input_size = (int(input_w), int(input_h))
+
+                # Auto-detect preprocessing mode from loaded model backbone.
+                # EfficientNet models often include built-in rescaling/normalization layers.
+                model_preprocess_mode = 'simple_01'
+                try:
+                    if hasattr(model, 'layers') and len(model.layers) > 0:
+                        base = model.layers[0]
+                        base_name = (getattr(base, 'name', '') or '').lower()
+                        base_layers = [getattr(l, 'name', '').lower() for l in getattr(base, 'layers', [])[:12]]
+                        if 'efficientnet' in base_name or any('rescaling' in n for n in base_layers):
+                            model_preprocess_mode = 'efficientnet_builtin'
+                        elif 'mobilenet' in base_name:
+                            model_preprocess_mode = 'mobilenet_v2'
+                except Exception as detect_err:
+                    print(f"Warning: Could not auto-detect preprocess mode: {detect_err}")
+
+                print(f"Using preprocess input size: {model_input_size}")
+                print(f"Using preprocess mode: {model_preprocess_mode}")
+                
+                # Build crop type mapping after loading model
+                build_crop_type_mapping()
+
+                # Ensure we have enriched disease details for all classes
+                ensure_extended_disease_info_json()
+                
+                return True
+            except Exception as e:
+                print(f"Error loading trained model: {str(e)}")
+                print("Falling back to default model initialization...")
+        
+        # Fallback: Use MobileNetV2 as base model for real-time predictions
+        print("Initializing default model (no trained model found)...")
+        base_model = tf.keras.applications.MobileNetV2(
+            input_shape=(224, 224, 3),
+            include_top=False,
+            weights='imagenet'
+        )
+        
+        # Freeze the base model
+        base_model.trainable = False
+        
+        # Add custom classification head
+        model = tf.keras.Sequential([
+            base_model,
+            tf.keras.layers.GlobalAveragePooling2D(),
+            tf.keras.layers.Dropout(0.2),
+            tf.keras.layers.Dense(128, activation='relu'),
+            tf.keras.layers.Dropout(0.2),
+            tf.keras.layers.Dense(len(class_names), activation='softmax')
+        ])
+        
+        # Compile the model
+        model.compile(
+            optimizer=tf.keras.optimizers.Adam(learning_rate=0.001),
+            loss='categorical_crossentropy',
+            metrics=['accuracy']
+        )
+        
+        print("Default model initialized successfully!")
+        print(f"Model ready for {len(class_names)} disease classes")
+        print("Note: Model is not trained. Run train_model.py to train on PlantVillage dataset.")
+        model_input_size = (224, 224)
+        model_preprocess_mode = 'mobilenet_v2'
+        print(f"Using preprocess input size: {model_input_size}")
+        print(f"Using preprocess mode: {model_preprocess_mode}")
+        
+        # Build crop type mapping even for default model
+        build_crop_type_mapping()
+        
+        return True
+    except Exception as e:
+        print(f"Error loading model: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return False
+
+def preprocess_rgb_array(img_array: np.ndarray):
+    """Resize and normalize an RGB uint8 numpy array according to model_preprocess_mode."""
+    if len(img_array.shape) == 3 and img_array.shape[2] == 4:
+        img_array = img_array[:, :, :3]
+    elif len(img_array.shape) == 2:
+        img_array = cv2.cvtColor(img_array, cv2.COLOR_GRAY2RGB)
+
+    img_resized = cv2.resize(img_array, model_input_size, interpolation=cv2.INTER_AREA)
+
+    # Apply backbone-aware preprocessing to avoid distribution mismatch.
+    if model_preprocess_mode == 'efficientnet_builtin':
+        # EfficientNetB0 in this project includes built-in rescaling layers.
+        img_normalized = img_resized.astype(np.float32)
+    elif model_preprocess_mode == 'mobilenet_v2':
+        img_normalized = mobilenet_preprocess_input(img_resized.astype(np.float32))
+    else:
+        img_normalized = img_resized.astype(np.float32) / 255.0
+
+    return np.expand_dims(img_normalized, axis=0)
+
+
+def preprocess_image(image):
+    """Preprocess the uploaded image for model prediction"""
+    try:
+        # Ensure consistent 3-channel RGB image format
+        image = image.convert('RGB')
+        img_array = np.array(image)
+        return preprocess_rgb_array(img_array)
+    except Exception as e:
+        print(f"Error preprocessing image: {str(e)}")
+        return None
+
+
+def assess_image_quality(image: Image.Image):
+    """Lightweight quality gate: blur/brightness/size checks."""
+    img = image.convert('RGB')
+    arr = np.array(img)
+    h, w = arr.shape[:2]
+    gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+    lap_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    brightness = float(np.mean(gray))
+
+    issues = []
+    if min(h, w) < 128:
+        issues.append('low_resolution')
+    if lap_var < 35:
+        issues.append('blurry')
+    if brightness < 35:
+        issues.append('too_dark')
+    if brightness > 230:
+        issues.append('too_bright')
+
+    return {
+        'ok': len(issues) == 0,
+        'issues': issues,
+        'metrics': {
+            'width': int(w),
+            'height': int(h),
+            'laplacian_variance': lap_var,
+            'brightness': brightness,
+        }
+    }
+
+
+def apply_temperature_to_probs(probs: np.ndarray, temperature: float):
+    """Calibrate confidence by temperature scaling in probability space."""
+    if temperature <= 0 or abs(temperature - 1.0) < 1e-6:
+        return probs
+    p = np.clip(probs.astype(np.float64), 1e-12, 1.0)
+    scaled = np.power(p, 1.0 / temperature)
+    denom = np.sum(scaled)
+    if denom <= 0:
+        return probs
+    return (scaled / denom).astype(np.float32)
+
+
+def _label_key(text: str) -> str:
+    """Normalize class labels for tolerant matching."""
+    if not text:
+        return ''
+    return ''.join(ch for ch in text.lower() if ch.isalnum())
+
+
+def normalize_predicted_class_label(raw_label: str):
+    """Map free-text class label to closest known class label when exact match is absent."""
+    if not raw_label:
+        return None
+    if raw_label in class_names:
+        return raw_label
+    key = _label_key(raw_label)
+    for candidate in class_names:
+        if _label_key(candidate) == key:
+            return candidate
+    return None
+
+
+def image_to_base64_jpeg(image: Image.Image):
+    """Encode PIL image to base64 JPEG for vision API requests."""
+    try:
+        buf = io.BytesIO()
+        image.convert('RGB').save(buf, format='JPEG', quality=90)
+        return base64.b64encode(buf.getvalue()).decode('utf-8')
+    except Exception as e:
+        print(f"Could not encode image for external AI: {e}")
+        return None
+
+
+def get_external_ai_second_opinion(image: Image.Image, base_prediction: dict, plant_type=None):
+    """Call external vision API for second-opinion diagnosis on uncertain cases."""
+    if not EXTERNAL_AI_API_KEY:
+        return None
+
+    img_b64 = image_to_base64_jpeg(image)
+    if not img_b64:
+        return None
+
+    top3 = base_prediction.get('top3_predictions', []) if isinstance(base_prediction, dict) else []
+    prompt = (
+        "You are a plant pathology AI assistant. Analyze this crop leaf image and provide a cautious second opinion.\n"
+        "Use the model hints but do NOT blindly trust them.\n"
+        f"Plant type hint from user: {plant_type or 'unknown'}\n"
+        f"Base model top predictions: {json.dumps(top3)}\n"
+        "Return ONLY valid JSON with keys:\n"
+        "predicted_class, crop_type, is_healthy, confidence, explanation, symptoms, treatment, prevention, needs_expert_review.\n"
+        "Rules: confidence in [0,1], symptoms/treatment/prevention are arrays of short strings."
+    )
+
+    payload = {
+        "model": EXTERNAL_AI_MODEL,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}}
+                ]
+            }
+        ],
+        "temperature": 0.2
+    }
+    headers = {
+        "Authorization": f"Bearer {EXTERNAL_AI_API_KEY}",
+        "Content-Type": "application/json"
+    }
+
+    try:
+        resp = pyrequests.post(
+            EXTERNAL_AI_BASE_URL,
+            headers=headers,
+            json=payload,
+            timeout=EXTERNAL_AI_TIMEOUT_SEC
+        )
+        if resp.status_code >= 400:
+            print(f"External AI API error: {resp.status_code} {resp.text[:300]}")
+            return None
+
+        data = resp.json()
+        content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+        if not content:
+            return None
+
+        # Attempt to extract JSON object safely from content
+        start = content.find('{')
+        end = content.rfind('}')
+        if start == -1 or end == -1 or end <= start:
+            return None
+        parsed = json.loads(content[start:end + 1])
+
+        ai_conf = float(parsed.get('confidence', 0.0))
+        raw_label = parsed.get('predicted_class')
+        matched_label = normalize_predicted_class_label(raw_label)
+
+        return {
+            'predicted_class': matched_label or raw_label,
+            'predicted_class_in_model': bool(matched_label),
+            'crop_type': parsed.get('crop_type'),
+            'is_healthy': bool(parsed.get('is_healthy', False)),
+            'confidence': max(0.0, min(1.0, ai_conf)),
+            'explanation': parsed.get('explanation', ''),
+            'symptoms': parsed.get('symptoms') if isinstance(parsed.get('symptoms'), list) else [],
+            'treatment': parsed.get('treatment') if isinstance(parsed.get('treatment'), list) else [],
+            'prevention': parsed.get('prevention') if isinstance(parsed.get('prevention'), list) else [],
+            'needs_expert_review': bool(parsed.get('needs_expert_review', False))
+        }
+    except Exception as e:
+        print(f"External AI second opinion failed: {e}")
+        return None
+
+
+def normalize_plant_name(plant_type):
+    """Normalize user-provided plant names to supported crop labels."""
+    if not plant_type:
+        return None
+    name = plant_type.strip().lower()
+    aliases = {
+        'pepper': 'Pepper', 'bell pepper': 'Pepper', 'bell_pepper': 'Pepper', 'pepper bell': 'Pepper', 'pepper,_bell': 'Pepper',
+        'cherry': 'Cherry', 'sour cherry': 'Cherry', 'cherry (including sour)': 'Cherry',
+        'corn': 'Corn', 'maize': 'Corn', 'corn (maize)': 'Corn', 'sweet corn': 'Corn',
+        'strawberry': 'Strawberry', 'strawberries': 'Strawberry',
+        'tomato': 'Tomato', 'tomatoes': 'Tomato',
+        'potato': 'Potato', 'potatoes': 'Potato',
+        'grape': 'Grape', 'grapes': 'Grape', 'grapevine': 'Grape',
+        'apple': 'Apple', 'apples': 'Apple',
+        'peach': 'Peach', 'peaches': 'Peach',
+        'orange': 'Orange', 'oranges': 'Orange', 'citrus': 'Orange',
+        'blueberry': 'Blueberry', 'blueberries': 'Blueberry',
+        'raspberry': 'Raspberry', 'raspberries': 'Raspberry',
+        'soybean': 'Soybean', 'soybeans': 'Soybean',
+        'squash': 'Squash', 'squashes': 'Squash'
+    }
+    if name in aliases:
+        return aliases[name]
+    return plant_type.strip().capitalize()
+
+
+def build_ai_unknown_disease_profile(prediction_result, image_quality, requested_plant_type=None):
+    """Build AI-style guidance for unknown plants/diseases using image signals."""
+    analysis = prediction_result.get('real_time_analysis', {}) if isinstance(prediction_result, dict) else {}
+    indicators = analysis.get('health_indicators', {}) if isinstance(analysis, dict) else {}
+    top3 = prediction_result.get('top3_predictions', []) if isinstance(prediction_result, dict) else []
+
+    green_dom = float(indicators.get('green_dominance', 0.0))
+    brown_ratio = float(indicators.get('brown_red_ratio', 1.0))
+    edge_density = float(indicators.get('edge_density', 0.0))
+    brightness = float(indicators.get('brightness', 0.0))
+
+    stress_flags = []
+    if green_dom < 0.32:
+        stress_flags.append('chlorosis_or_wilting')
+    if brown_ratio > 1.8:
+        stress_flags.append('necrotic_or_burned_tissue')
+    if edge_density > 0.09:
+        stress_flags.append('spotting_or_lesion_pattern')
+    if brightness < 45:
+        stress_flags.append('low_light_image')
+
+    possible_matches = []
+    for pred in top3[:3]:
+        cls = pred.get('class')
+        conf = float(pred.get('confidence', 0.0))
+        if cls:
+            possible_matches.append({
+                'class': cls,
+                'confidence': conf,
+                'confidence_percent': round(conf * 100, 1)
+            })
+
+    symptoms = [
+        'Leaf discoloration or patchy color variation',
+        'Irregular spots or tissue texture changes'
+    ]
+    if 'chlorosis_or_wilting' in stress_flags:
+        symptoms.append('Yellowing or reduced green vigor visible on leaf tissue')
+    if 'necrotic_or_burned_tissue' in stress_flags:
+        symptoms.append('Brown or scorched areas suggest tissue necrosis')
+    if 'spotting_or_lesion_pattern' in stress_flags:
+        symptoms.append('Dense lesion/spot pattern may indicate fungal or bacterial infection')
+
+    treatment = [
+        'Isolate visibly affected plants to reduce spread risk',
+        'Remove heavily infected leaves using sanitized tools',
+        'Apply a broad-spectrum fungicide/bactericide according to crop label guidance'
+    ]
+    if requested_plant_type:
+        treatment.append(f'Use products labeled for {requested_plant_type} specifically to avoid phytotoxicity')
+
+    prevention = [
+        'Improve airflow and avoid persistent leaf wetness',
+        'Water at soil level, not over foliage',
+        'Monitor every 2-3 days and remove new infected tissue early',
+        'Disinfect tools between plants'
+    ]
+
+    quality_issues = image_quality.get('issues', []) if isinstance(image_quality, dict) else []
+    return {
+        'status': 'ai_assisted_unknown_case',
+        'message': 'Plant or disease appears outside current database certainty. AI guidance is based on visual stress patterns.',
+        'possible_matches': possible_matches,
+        'suspected_stress_pattern': stress_flags if stress_flags else ['general_leaf_stress'],
+        'description': 'Likely foliar stress condition with potential fungal, bacterial, nutrient, or environmental cause. Field confirmation is recommended.',
+        'symptoms': symptoms,
+        'treatment': treatment,
+        'prevention': prevention,
+        'image_quality_issues': quality_issues,
+        'next_step': 'Upload 2-3 additional images (front/back leaf, close and full plant view) for stronger diagnosis.',
+        'safety_note': 'For rapid spread or economic crops, consult a local plant pathology/agri-extension expert.'
+    }
+
+
+def build_unknown_leaf_ai_help(prediction_result, image_quality, requested_plant_type=None):
+    """Create AI guidance when prediction is uncertain or not in the disease DB."""
+    top3 = prediction_result.get('top3_predictions', []) if isinstance(prediction_result, dict) else []
+    top_candidates = []
+    for pred in top3[:3]:
+        cls = pred.get('class')
+        conf = float(pred.get('confidence', 0.0))
+        if cls:
+            top_candidates.append({
+                'class': cls,
+                'confidence': conf,
+                'confidence_percent': round(conf * 100, 1)
+            })
+
+    quality_issues = image_quality.get('issues', []) if isinstance(image_quality, dict) else []
+    quality_advice_map = {
+        'low_resolution': 'Retake the image at higher resolution and keep the leaf centered.',
+        'blurry': 'Hold the camera steady and focus on one leaf area with clear disease spots.',
+        'too_dark': 'Use natural daylight or a bright light source; avoid shadows.',
+        'too_bright': 'Avoid direct glare; move to softer light so spot patterns are visible.'
+    }
+    quality_advice = [quality_advice_map[issue] for issue in quality_issues if issue in quality_advice_map]
+
+    follow_up_steps = [
+        'Upload 2-3 more images from different leaves and angles.',
+        'Include close-up images of spots and one full-leaf image.',
+        'Avoid background clutter so the model sees mostly leaf tissue.'
+    ]
+    if requested_plant_type:
+        follow_up_steps.append(f'Keep plant type set to "{requested_plant_type}" for more targeted diagnosis.')
+
+    return {
+        'status': 'needs_manual_review',
+        'message': 'Leaf condition is not confidently matched in the current disease database.',
+        'possible_matches': top_candidates,
+        'quality_issues': quality_issues,
+        'quality_advice': quality_advice,
+        'follow_up_steps': follow_up_steps,
+        'safety_note': 'If symptoms spread quickly, isolate affected plants and consult a local agronomist or plant pathologist.'
+    }
+
+def predict_disease(image, plant_type=None):
+    """Predict crop disease from the uploaded image using intelligent analysis"""
+    try:
+        # Ensure model is loaded even under WSGI/import execution
+        ensure_model_loaded()
+
+        # Preprocess the image
+        processed_image = preprocess_image(image)
+        if processed_image is None:
+            return {'error': 'Error preprocessing image'}
+        
+        # Use provided plant type or get from request if not provided
+        if plant_type is None:
+            plant_type = request.form.get('plant_type') if request else None
+            
+        # Check if plant type requires specific handling (skipping CNN)
+        # No new crops that skip CNN anymore
+        should_skip_cnn = False
+        
+        img_array = np.array(image)
+        if len(img_array.shape) == 3 and img_array.shape[2] == 4:
+            img_array = img_array[:, :, :3]
+            
+        if should_skip_cnn:
+            print(f"Using Rule-Based Prediction for new crop: {plant_type}")
+            ensure_helpers(load_improved=True)
+            if improved_predictor:
+                result = improved_predictor.predict_with_plant_type(img_array, plant_type)
+                return {
+                    'class': result['prediction'],
+                    'confidence': result['confidence'],
+                    'crop_type': result['plant_type'],
+                    'health_analysis': {
+                        'is_healthy': result['is_healthy'],
+                        'confidence': result['confidence']
+                    },
+                    'method': 'rule_based_new_crop',
+                    'plant_type': result['plant_type']
+                }
+            else:
+                 return {'error': 'Improved predictor not initialized'}
+
+        if model is None:
+            return {'error': 'Model not loaded'}
+        
+        # Helper: map model index to class label (handles trained mapping)
+        # Define this BEFORE it's used in crop filtering
+        def idx_to_label(idx: int) -> str:
+            idx_int = int(idx)
+            # Prefer trained class names + index mapping when available
+            if class_name_mapping:
+                if idx_int in class_name_mapping:
+                    return class_name_mapping[idx_int]
+                if str(idx_int) in class_name_mapping:
+                    return class_name_mapping[str(idx_int)]
+            if trained_model_class_names and idx_int < len(trained_model_class_names):
+                return trained_model_class_names[idx_int]
+            return class_names[idx_int] if idx_int < len(class_names) else 'Unknown'
+        
+        # Get raw CNN model prediction (38-class softmax)
+        base_predictions = model.predict(processed_image, verbose=0)
+        probs = base_predictions[0].copy()  # copy to modify
+
+        # Accuracy boost: batched 4-view test-time augmentation when confidence is moderate/low
+        # or top1-top2 margin is narrow (original + hflip + 88% center crop + flipped crop).
+        sorted_raw = np.sort(probs)[::-1]
+        initial_conf = float(sorted_raw[0])
+        initial_margin = float(sorted_raw[0] - sorted_raw[1]) if len(sorted_raw) > 1 else initial_conf
+        tta_applied = False
+        if initial_conf < 0.85 or initial_margin < 0.35:
+            aug_h = np.flip(processed_image, axis=2)
+            src = np.array(image.convert('RGB'))
+            h, w = src.shape[:2]
+            ch, cw = max(1, int(h * 0.88)), max(1, int(w * 0.88))
+            y0 = max(0, (h - ch) // 2)
+            x0 = max(0, (w - cw) // 2)
+            cropped = src[y0:y0 + ch, x0:x0 + cw]
+            aug_c = preprocess_rgb_array(cropped)
+            aug_ch = np.flip(aug_c, axis=2)
+            tta_batch = np.vstack([aug_h, aug_c, aug_ch])
+            tta_preds = model.predict(tta_batch, batch_size=3, verbose=0)
+            probs = (0.40 * probs) + (0.20 * tta_preds[0]) + (0.25 * tta_preds[1]) + (0.15 * tta_preds[2])
+            tta_applied = True
+
+        # Confidence calibration
+        probs = apply_temperature_to_probs(probs, TEMPERATURE)
+        probs_after_calibration = probs.copy()
+
+        # Crop-first routing (auto) when user didn't provide plant_type
+        auto_crop_routing = None
+        crop_scores = {}
+        if crop_type_to_indices:
+            for crop, indices in crop_type_to_indices.items():
+                crop_scores[crop] = float(np.sum([probs[i] for i in indices]))
+
+        if (not plant_type) and crop_scores:
+            best_crop = max(crop_scores, key=crop_scores.get)
+            best_crop_prob = crop_scores[best_crop]
+            if best_crop_prob >= CROP_ROUTING_MIN_PROB:
+                mask = np.zeros_like(probs)
+                for idx in crop_type_to_indices[best_crop]:
+                    mask[idx] = 1.0
+                probs = probs * mask
+                prob_sum = float(np.sum(probs))
+                if prob_sum > 1e-6:
+                    probs = probs / prob_sum
+                    auto_crop_routing = {
+                        'crop': best_crop,
+                        'crop_probability': best_crop_prob
+                    }
+        
+        # If plant_type is provided, filter probabilities to only that crop's classes
+        crop_filter_applied = False
+        plant_type_warning = None
+        plant_validation = None
+        if plant_type and crop_type_to_indices:
+            # Normalize plant_type input (capitalize first letter)
+            plant_type_normalized = normalize_plant_name(plant_type)
+            
+            if plant_type_normalized in crop_type_to_indices:
+                # Check for strong crop mismatch before masking
+                selected_crop_prob = crop_scores.get(plant_type_normalized, 0.0)
+                if crop_scores:
+                    best_other_crop = max(crop_scores, key=crop_scores.get)
+                    best_other_prob = crop_scores[best_other_crop]
+                    if best_other_crop != plant_type_normalized and selected_crop_prob < 0.05 and best_other_prob >= 0.65:
+                        plant_validation = {
+                            'is_correct': False,
+                            'confidence': float(best_other_prob),
+                            'message': f"Image looks more like '{best_other_crop}' than '{plant_type_normalized}'. Results were filtered to '{plant_type_normalized}' as requested.",
+                            'suggested_plant': best_other_crop
+                        }
+
+                # Create mask: keep only probabilities for this crop's classes
+                mask = np.zeros_like(probs)
+                for idx in crop_type_to_indices[plant_type_normalized]:
+                    mask[idx] = 1.0
+                
+                # Apply mask and renormalize
+                probs = probs * mask
+                prob_sum = np.sum(probs)
+                if prob_sum > 1e-6:  # Avoid division by zero
+                    probs = probs / prob_sum
+                else:
+                    # If all probabilities are too low, fall back to calibrated probabilities
+                    probs = probs_after_calibration.copy()
+                
+                crop_filter_applied = True
+                filtered_classes = [idx_to_label(idx) for idx in crop_type_to_indices[plant_type_normalized]]
+                print(f"Applied crop filter for '{plant_type_normalized}': {len(crop_type_to_indices[plant_type_normalized])} classes")
+                print(f"  Filtered classes: {filtered_classes}")
+            else:
+                supported = sorted(crop_type_to_indices.keys())
+                plant_type_warning = (
+                    f"Plant type '{plant_type}' is not in supported crops ({', '.join(supported)}). "
+                    f"Using all {len(class_names)} classes."
+                )
+                print(f"Warning: Unknown plant type '{plant_type_normalized}'. Available: {supported}")
+                print("  Will use all 38 classes (lower accuracy)")
+        
+        predicted_class_idx = np.argmax(probs)
+        model_confidence = float(probs[predicted_class_idx])
+        
+        # -------------------------------------------------------------
+        # PURE CNN PREDICTION LOGIC (38 classes)
+        # -------------------------------------------------------------
+        # Map prediction index to disease label
+        cnn_prediction = idx_to_label(predicted_class_idx)
+        print(f"CNN prediction: {cnn_prediction} (confidence: {model_confidence:.3f})")
+
+        # Compute top-3 predictions for transparency
+        top3_indices = np.argsort(probs)[::-1][:3]
+        top3_predictions = [
+            {
+                'class': idx_to_label(int(idx)),
+                'confidence': float(probs[idx])
+            }
+            for idx in top3_indices
+        ]
+        # Better uncertainty signal: low confidence OR tiny top1-top2 margin
+        top1_conf = float(probs[top3_indices[0]])
+        top2_conf = float(probs[top3_indices[1]]) if len(top3_indices) > 1 else 0.0
+        prediction_margin = top1_conf - top2_conf
+        class_conf_threshold = float(CLASS_CONF_THRESHOLDS.get(cnn_prediction, UNKNOWN_CONF_THRESHOLD))
+        is_uncertain = (model_confidence < class_conf_threshold) or (prediction_margin < UNKNOWN_MARGIN_THRESHOLD)
+
+        # Real-time image analysis used for confidence/context + non-leaf gating.
+        analysis_result = real_time_image_analysis(img_array, cnn_prediction, model_confidence)
+        indicators = analysis_result.get('health_indicators', {}) if isinstance(analysis_result, dict) else {}
+        green_dom = float(indicators.get('green_dominance', 0.0))
+        green_ratio = float(indicators.get('green_ratio', 0.0))
+        edge_density = float(indicators.get('edge_density', 0.0))
+        color_variance = float(indicators.get('color_variance', 0.0))
+        brightness = float(indicators.get('brightness', 0.0))
+        contrast = float(indicators.get('contrast', 0.0))
+        brown_red_ratio = float(indicators.get('brown_red_ratio', 0.0))
+        face_count = int(indicators.get('face_count', 0))
+
+        # Leaf-validation model (local, no API):
+        # combines color coverage + texture + brightness + face rejection.
+        leaf_score = 0
+        if green_dom >= 0.30:
+            leaf_score += 1
+        if green_ratio >= 0.12:
+            leaf_score += 1
+        if 0.01 <= edge_density <= 0.36:
+            leaf_score += 1
+        if color_variance >= 1200:
+            leaf_score += 1
+        if 35 <= brightness <= 230:
+            leaf_score += 1
+        if contrast >= 15:
+            leaf_score += 1
+        if brown_red_ratio <= 4.0:
+            leaf_score += 1
+
+        # Hard reject when faces are present (common for non-leaf images/posters).
+        if face_count > 0:
+            likely_leaf = False
+        else:
+            likely_leaf = (leaf_score >= 4) and (green_ratio >= 0.10)
+
+        # Debug information
+        print("Analysis:")
+        print(f"  CNN prediction: {cnn_prediction} ({model_confidence:.3f})")
+        print(f"  Image stats: {analysis_result['stats']}")
+        print(f"  Health indicators: {analysis_result['health_indicators']}")
+
+        # Stable prediction path:
+        # keep CNN result (with optional plant_type crop filter) and avoid aggressive overrides.
+        final_prediction = cnn_prediction
+        final_confidence = model_confidence
+        final_method = 'cnn_crop_filtered' if crop_filter_applied else 'cnn_only'
+        similarity_result = None
+        similarity_label = None
+        visual_crop_hint = None
+        suggested_crop_hint = None
+        crop_vote_details = {}
+
+        # Track recent outputs for observability of repeated-class behavior
+        recent_predictions.append(final_prediction)
+
+        # Build final prediction result
+        detected_crop = final_prediction.split('___')[0] if '___' in final_prediction else ''
+        
+        result = {
+            'class': final_prediction,
+            'confidence': float(final_confidence),
+            'crop_type': detected_crop,
+            'likely_leaf': bool(likely_leaf),
+            'leaf_score': int(leaf_score),
+            'health_analysis': {
+                'health_score': 0.5,  # neutral, since we don't have per-disease health labels
+                'is_healthy': 'healthy' in final_prediction.lower(),
+                'is_diseased': 'healthy' not in final_prediction.lower(),
+                'confidence': float(final_confidence)
+            },
+            'method': final_method,
+            'tta_applied': bool(tta_applied),
+            'cnn_prediction': cnn_prediction,
+            'cnn_confidence': model_confidence,
+            'top3_predictions': top3_predictions,
+            'is_uncertain': is_uncertain,
+            'prediction_margin': prediction_margin,
+            'class_conf_threshold': class_conf_threshold,
+            'temperature': TEMPERATURE,
+            'auto_crop_routing': auto_crop_routing,
+            'crop_filter_applied': crop_filter_applied,
+            'requested_plant_type': plant_type if plant_type else None,
+            'original_plant_type': plant_type if plant_type else None,
+            'visual_crop_hint': visual_crop_hint,
+            'suggested_crop_hint': suggested_crop_hint,
+            'crop_vote_details': crop_vote_details,
+            'real_time_analysis': analysis_result,
+            'similarity_prediction': similarity_label,
+            'similarity_score': float(similarity_result.get('similarity_score', 0.0)) if similarity_result else None
+        }
+        if plant_type_warning:
+            result['plant_type_warning'] = plant_type_warning
+        if plant_validation:
+            result['plant_validation'] = plant_validation
+
+        return result
+    except Exception as e:
+        print(f"Error making prediction: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return {'error': str(e)}
+
+def intelligent_disease_prediction(img_array, model_predictions, plant_type=None):
+    """Advanced intelligent disease prediction using real photo similarity"""
+    
+    # Known crops that CNN handles well - prioritize CNN for these
+    known_cnn_crops = ['Apple', 'Corn', 'Grape', 'Tomato', 'Potato', 'Peach', 'Pepper', 
+                      'Strawberry', 'Cherry', 'Blueberry', 'Orange', 'Raspberry', 'Soybean', 'Squash']
+    
+    # Get CNN prediction
+    predicted_class_idx = np.argmax(model_predictions)
+    cnn_prediction = class_names[predicted_class_idx]
+    cnn_confidence = float(model_predictions[predicted_class_idx])
+    cnn_crop = cnn_prediction.split('___')[0] if '___' in cnn_prediction else ''
+    is_known_crop = any(crop.lower() in cnn_crop.lower() for crop in known_cnn_crops)
+    
+    try:
+        # If CNN predicted a known crop with good confidence, prioritize CNN for known crops
+        if is_known_crop and cnn_confidence > 0.4:
+            # Use similarity predictor but prioritize the CNN-detected crop
+            result = None
+            if similarity_predictor:
+                # Pass the CNN-detected crop type to similarity predictor
+                result = similarity_predictor.predict_from_similarity(img_array, cnn_crop)
+            
+            # If similarity matches CNN crop, use it; otherwise trust CNN
+            if result and result.get('plant_type', '').lower() == cnn_crop.lower():
+                return {
+                    'class': result['prediction'],
+                    'confidence': float(result['confidence']),
+                    'crop_type': result['plant_type'],
+                    'health_analysis': {
+                        'health_score': 0.9 if result['is_healthy'] else 0.1,
+                        'is_healthy': result['is_healthy'],
+                        'is_diseased': not result['is_healthy'],
+                        'confidence': float(result['confidence'])
+                    },
+                    'method': 'real_photo_similarity',
+                    'similarity_score': float(result['similarity_score']),
+                    'similar_image': result['similar_image'],
+                    'plant_type': result['plant_type'],
+                    'plant_validation': {
+                        'is_correct': True,
+                        'confidence': float(result['similarity_score']),
+                        'message': f"Matched with {result['plant_type']} plant (similarity: {float(result['similarity_score']):.3f})"
+                    }
+                }
+            else:
+                # CNN prediction is reliable for known crops - always trust CNN for known crops
+                print(f"Trusting CNN prediction for known crop '{cnn_crop}' (confidence: {cnn_confidence:.3f})")
+                return {
+                    'class': cnn_prediction,
+                    'confidence': cnn_confidence,
+                    'crop_type': cnn_crop,
+                    'health_analysis': {
+                        'health_score': 0.9 if 'healthy' in cnn_prediction.lower() else 0.1,
+                        'is_healthy': 'healthy' in cnn_prediction.lower(),
+                        'is_diseased': 'healthy' not in cnn_prediction.lower(),
+                        'confidence': cnn_confidence
+                    },
+                    'method': 'cnn_known_crop'
+                }
+        
+        # For unknown crops or low CNN confidence, try similarity prediction
+        result = None
+        if similarity_predictor:
+            result = similarity_predictor.predict_from_similarity(img_array, plant_type)
+        
+        if result is None:
+            # Fallback to improved predictor if similarity fails
+            if improved_predictor:
+                fallback_result = improved_predictor.predict_with_plant_type(img_array, plant_type)
+                
+                return {
+                    'class': fallback_result['prediction'],
+                    'confidence': fallback_result['confidence'],
+                    'crop_type': fallback_result.get('plant_type', 'detected'),
+                    'health_analysis': {
+                        'health_score': 0.8 if fallback_result['is_healthy'] else 0.2,
+                        'is_healthy': fallback_result['is_healthy'],
+                        'is_diseased': not fallback_result['is_healthy'],
+                        'confidence': fallback_result['confidence']
+                    },
+                    'method': 'fallback',
+                    'plant_validation': fallback_result.get('plant_validation'),
+                    'plant_type_warning': fallback_result.get('plant_type_warning'),
+                    'suggested_plant_type': fallback_result.get('suggested_plant_type'),
+                    'original_plant_type': fallback_result.get('original_plant_type')
+                }
+            else:
+                raise Exception("Improved predictor not initialized")
+        
+        # Return similarity-based result
+        return {
+            'class': result['prediction'],
+            'confidence': float(result['confidence']),
+            'crop_type': result['plant_type'],
+            'health_analysis': {
+                'health_score': 0.9 if result['is_healthy'] else 0.1,
+                'is_healthy': result['is_healthy'],
+                'is_diseased': not result['is_healthy'],
+                'confidence': float(result['confidence'])
+            },
+            'method': 'real_photo_similarity',
+            'similarity_score': float(result['similarity_score']),
+            'similar_image': result['similar_image'],
+            'plant_type': result['plant_type'],
+            'plant_validation': {
+                'is_correct': True,
+                'confidence': float(result['similarity_score']),
+                'message': f"Matched with {result['plant_type']} plant (similarity: {float(result['similarity_score']):.3f})"
+            }
+        }
+        
+    except Exception as e:
+        print(f"Error in similarity prediction: {e}")
+        # Fallback to basic prediction
+        return {
+            'class': 'Unknown',
+            'confidence': 0.5,
+            'crop_type': 'unknown',
+            'health_analysis': {
+                'health_score': 0.5,
+                'is_healthy': False,
+                'is_diseased': True,
+                'confidence': 0.5
+            },
+            'method': 'error_fallback'
+        }
+
+def determine_crop_type(img_array, mean_color, mean_hsv):
+    """Determine crop type based on image characteristics"""
+    
+    # Analyze color patterns to identify crop type
+    color_sum = np.sum(mean_color)
+    if color_sum == 0:
+        return 'general'
+    green_dominance = mean_color[1] / color_sum
+    hue = mean_hsv[0]
+    saturation = mean_hsv[1]
+    value = mean_hsv[2]
+    
+    # Apple characteristics (typically green with some red/brown)
+    if 40 <= hue <= 80 and saturation > 50:
+        return 'apple'
+    
+    # Tomato characteristics (green leaves, sometimes red fruit)
+    elif 60 <= hue <= 120 and green_dominance > 0.4:
+        return 'tomato'
+    
+    # Corn characteristics (tall, green, yellow)
+    elif 50 <= hue <= 100 and value > 100:
+        return 'corn'
+    
+    # Grape characteristics (green leaves, sometimes purple)
+    elif 40 <= hue <= 90 and saturation > 30:
+        return 'grape'
+    
+    # Potato characteristics (green leaves, sometimes brown)
+    elif 60 <= hue <= 120 and green_dominance > 0.3:
+        return 'potato'
+    
+    # Default to general crop
+    else:
+        return 'general'
+
+def analyze_plant_health(img_array, mean_color, mean_hsv, image_variance):
+    """Advanced plant health analysis"""
+    
+    # Calculate health indicators
+    color_sum = np.sum(mean_color)
+    if color_sum == 0:
+        color_sum = 1.0  # Avoid division by zero
+    green_ratio = mean_color[1] / color_sum
+    red_ratio = mean_color[0] / color_sum
+    blue_ratio = mean_color[2] / color_sum
+    
+    # HSV analysis
+    hue = mean_hsv[0]
+    saturation = mean_hsv[1]
+    value = mean_hsv[2]
+    
+    # Health scoring based on multiple factors
+    health_score = 0.5  # Start neutral
+    
+    # Green dominance indicates health
+    if green_ratio > 0.5:
+        health_score += 0.3
+    elif green_ratio > 0.4:
+        health_score += 0.2
+    elif green_ratio < 0.3:
+        health_score -= 0.2
+    
+    # Red/brown indicates disease
+    if red_ratio > 0.4:
+        health_score -= 0.3
+    elif red_ratio > 0.3:
+        health_score -= 0.1
+    
+    # High variance might indicate disease spots
+    if image_variance > 2000:
+        health_score -= 0.1
+    
+    # Saturation analysis
+    if saturation < 30:  # Low saturation might indicate disease
+        health_score -= 0.1
+    
+    # Ensure health score is between 0 and 1
+    health_score = max(0, min(1, health_score))
+    
+    return {
+        'health_score': health_score,
+        'is_healthy': health_score > 0.6,
+        'is_diseased': health_score < 0.4,
+        'confidence': abs(health_score - 0.5) * 2,  # Higher confidence for extreme values
+        'indicators': {
+            'green_ratio': green_ratio,
+            'red_ratio': red_ratio,
+            'blue_ratio': blue_ratio,
+            'hue': hue,
+            'saturation': saturation,
+            'value': value,
+            'variance': image_variance
+        }
+    }
+
+def get_relevant_classes(crop_type):
+    """Get relevant disease classes for the identified crop type"""
+    
+    if crop_type == 'apple':
+        return [cls for cls in class_names if 'Apple' in cls]
+    elif crop_type == 'tomato':
+        return [cls for cls in class_names if 'Tomato' in cls]
+    elif crop_type == 'corn':
+        return [cls for cls in class_names if 'Corn' in cls]
+    elif crop_type == 'grape':
+        return [cls for cls in class_names if 'Grape' in cls]
+    elif crop_type == 'potato':
+        return [cls for cls in class_names if 'Potato' in cls]
+    else:
+        return class_names
+
+def create_intelligent_prediction(model_predictions, health_analysis, crop_type, relevant_classes):
+    """Create intelligent prediction based on all analysis"""
+    
+    # Start with model predictions
+    adjusted_predictions = model_predictions.copy()
+    
+    # Boost relevant classes for the identified crop type
+    for i, class_name in enumerate(class_names):
+        if class_name in relevant_classes:
+            adjusted_predictions[i] *= 1.5  # Boost relevant crop classes
+    
+    # Apply health-based adjustments
+    if health_analysis['is_healthy']:
+        # Boost healthy classes
+        for i, class_name in enumerate(class_names):
+            if 'healthy' in class_name.lower():
+                adjusted_predictions[i] *= (1 + health_analysis['health_score'])
+    elif health_analysis['is_diseased']:
+        # Boost disease classes
+        for i, class_name in enumerate(class_names):
+            if 'healthy' not in class_name.lower():
+                adjusted_predictions[i] *= (1 + (1 - health_analysis['health_score']))
+    
+    # Normalize predictions
+    prediction_sum = np.sum(adjusted_predictions)
+    if prediction_sum > 0:
+        adjusted_predictions = adjusted_predictions / prediction_sum
+    else:
+        # Fallback if all predictions are zero
+        adjusted_predictions = np.ones_like(adjusted_predictions) / len(adjusted_predictions)
+    
+    # Get final prediction
+    predicted_class_idx = np.argmax(adjusted_predictions)
+    predicted_class = class_names[predicted_class_idx]
+    confidence = float(adjusted_predictions[predicted_class_idx])
+    
+    # Ensure confidence is reasonable
+    confidence = max(0.4, min(0.95, confidence))
+    
+    return {
+        'class': predicted_class,
+        'confidence': confidence,
+        'crop_type': crop_type,
+        'health_analysis': health_analysis,
+        'color_analysis': health_analysis['indicators']
+    }
+
+def real_time_image_analysis(img_array, predicted_class, confidence):
+    """Real-time computer vision analysis of crop images"""
+    
+    # Convert to different color spaces for analysis
+    hsv = cv2.cvtColor(img_array, cv2.COLOR_RGB2HSV)
+    
+    # Extract color statistics
+    mean_rgb = np.mean(img_array, axis=(0, 1))
+    mean_hsv = np.mean(hsv, axis=(0, 1))
+    
+    # Calculate health indicators
+    green_dominance = mean_rgb[1] / (mean_rgb[0] + mean_rgb[1] + mean_rgb[2] + 1e-6)
+    brown_red_ratio = (mean_rgb[0] + mean_rgb[2]) / (mean_rgb[1] + 1e-6)
+
+    # Leaf-color coverage in HSV space (more robust than channel mean only)
+    green_mask = cv2.inRange(hsv, np.array([25, 35, 35]), np.array([100, 255, 255]))
+    green_ratio = float(np.mean(green_mask > 0))
+    
+    # Texture analysis using edge detection
+    gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
+    edges = cv2.Canny(gray, 50, 150)
+    edge_density = np.sum(edges > 0) / (edges.shape[0] * edges.shape[1])
+
+    # Face detection to block obvious non-leaf images (e.g., people/posters)
+    face_count = 0
+    try:
+        face_cascade_path = os.path.join(cv2.data.haarcascades, 'haarcascade_frontalface_default.xml')
+        face_cascade = cv2.CascadeClassifier(face_cascade_path)
+        if not face_cascade.empty():
+            faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(30, 30))
+            face_count = int(len(faces))
+    except Exception:
+        face_count = 0
+    
+    # Color variance analysis
+    color_variance = np.var(img_array, axis=(0, 1))
+    total_variance = np.sum(color_variance)
+    
+    # Health indicators
+    health_indicators = {
+        'green_dominance': green_dominance,
+        'green_ratio': green_ratio,
+        'brown_red_ratio': brown_red_ratio,
+        'edge_density': edge_density,
+        'color_variance': total_variance,
+        'brightness': np.mean(gray),
+        'contrast': np.std(gray),
+        'face_count': face_count
+    }
+    
+    # Determine health status based on indicators
+    if green_dominance > 0.4 and brown_red_ratio < 1.5:
+        health_status = "likely_healthy"
+    elif brown_red_ratio > 2.0 or edge_density > 0.1:
+        health_status = "likely_diseased"
+    else:
+        health_status = "uncertain"
+    
+    return {
+        'stats': {
+            'mean_rgb': [round(x, 1) for x in mean_rgb],
+            'mean_hsv': [round(x, 1) for x in mean_hsv],
+            'edge_density': round(edge_density, 3),
+            'color_variance': round(total_variance, 1)
+        },
+        'health_indicators': health_indicators,
+        'health_status': health_status,
+        'predicted_class': predicted_class,
+        'confidence': confidence
+    }
+
+def build_leaf_health_summary(analysis_result, quality):
+    """Build user-friendly leaf telemetry summary from CV analysis and image quality metrics."""
+    indicators = (analysis_result or {}).get('health_indicators', {}) if isinstance(analysis_result, dict) else {}
+    q_metrics = (quality or {}).get('metrics', {}) if isinstance(quality, dict) else {}
+
+    green_ratio = float(indicators.get('green_ratio', 0.0))
+    brown_red = float(indicators.get('brown_red_ratio', 0.0))
+    edge_density = float(indicators.get('edge_density', 0.0))
+    brightness = float(q_metrics.get('brightness', indicators.get('brightness', 120.0)))
+    lap_var = float(q_metrics.get('laplacian_variance', 100.0))
+    width = int(q_metrics.get('width', 0))
+    height = int(q_metrics.get('height', 0))
+
+    if brightness < 55:
+        lighting = 'Low light'
+    elif brightness > 220:
+        lighting = 'Bright / possible glare'
+    else:
+        lighting = 'Balanced'
+
+    if lap_var < 35:
+        sharpness = 'Soft / blurry'
+    elif lap_var < 120:
+        sharpness = 'Moderate'
+    else:
+        sharpness = 'Sharp'
+
+    if brown_red > 1.9 or edge_density > 0.16:
+        stress_signal = 'Elevated (spots / browning)'
+    elif brown_red > 1.55 or edge_density > 0.09:
+        stress_signal = 'Mild–moderate surface variation'
+    else:
+        stress_signal = 'Low visual stress'
+
+    return {
+        'green_foliage_percent': round(green_ratio * 100.0, 1),
+        'brown_red_ratio': round(brown_red, 2),
+        'lesion_texture_index': round(edge_density * 100.0, 1),
+        'stress_signal': stress_signal,
+        'lighting': lighting,
+        'sharpness': sharpness,
+        'resolution': f'{width} × {height}' if width and height else 'Unknown',
+    }
+
+
+def build_differential_note(top3_disease_info):
+    """Explain close runner-up predictions when top-1 and top-2 are nearby."""
+    if not isinstance(top3_disease_info, list) or len(top3_disease_info) < 2:
+        return None
+    first = top3_disease_info[0]
+    second = top3_disease_info[1]
+    c1 = float(first.get('confidence') or 0.0)
+    c2 = float(second.get('confidence') or 0.0)
+    if c2 < 0.08 and (c1 - c2) > 0.35:
+        return None
+    name2 = (second.get('disease_info') or {}).get('name') or second.get('class', '').replace('_', ' ')
+    clue2 = (second.get('disease_info') or {}).get('differential_clues') or ''
+    return {
+        'runner_up_class': second.get('class'),
+        'runner_up_name': name2,
+        'runner_up_confidence': c2,
+        'message': f"Runner-up candidate is {name2} ({round(c2 * 100)}%).",
+        'clue': clue2,
+    }
+
+
+def get_disease_data_for_class(class_name, requested_plant_type=None):
+    """Fetch disease info for a class with richer fallback content."""
+    if class_name == UNKNOWN_REVIEW_LABEL:
+        crop_label = normalize_plant_name(requested_plant_type) if requested_plant_type else None
+        return {
+            'name': 'Unknown / Needs Review',
+            'description': (
+                'Your model flagged this leaf as uncertain against current trained classes. '
+                'Please review with additional images.'
+            ),
+            'symptoms': [
+                'Visual pattern does not confidently match known labels',
+                'Potential unseen disease variant or mixed stress',
+                'Current image may be insufficient for class-level certainty'
+            ],
+            'treatment': [
+                'Isolate visibly affected leaves/plants if spread risk exists',
+                'Retake 2-3 clear images (close-up and full leaf)',
+                'Use targeted control only after confirmation'
+            ],
+            'prevention': [
+                'Maintain field sanitation and tool hygiene',
+                'Monitor neighboring plants for symptom progression',
+                'Reduce leaf wetness and improve airflow'
+            ],
+            'crop_type': crop_label or 'Unknown',
+            'problem': 'Uncertain visual pattern',
+            'problem_type': 'Other / Unknown',
+            'severity': 'Unknown',
+            'urgency': 'Verify before treating',
+            'causal_agent': 'Unconfirmed (low model certainty)',
+            'affected_parts': ['Leaves'],
+            'differential_clues': 'Compare top candidate diseases carefully and retake a well-lit close-up of a single leaf.',
+            'organic_management': [
+                'Isolate heavily spotted leaves while confirming the diagnosis.',
+                'Avoid overhead watering and sanitize pruning shears.'
+            ],
+            'targeted_control': [
+                'Hold off on targeted chemical sprays until symptoms are confirmed with a clearer photo or local advisor.'
+            ],
+            'spread': 'Not reliably inferred from current image.',
+            'favorable_conditions': ['Additional evidence required for condition-specific guidance.'],
+            'quick_actions': ['Capture better images and re-run.', 'Escalate to local agronomy support if symptoms spread.'],
+            'when_to_seek_help': ['If spread is fast or crop value/risk is high.'],
+            'do_not': ['Do not rely on broad chemical treatment without confirmation.'],
+            'note': 'This result is produced by your own local model uncertainty logic.'
+        }
+
+    info = db.get_disease_info(class_name) or {}
+    json_info = get_disease_json_info(class_name)
+    if isinstance(json_info, dict):
+        merged = dict(info)
+        merged.update(json_info)  # prefer JSON overrides when available
+        return enrich_disease_info(class_name, merged)
+
+    if info:
+        return enrich_disease_info(class_name, info)
+
+    fallback = {
+        'name': class_name.replace('_', ' ').title(),
+        'description': (
+            f'AI Analysis: {class_name.replace("_", " ").title()} is a plant health condition. '
+            'This can impact plant growth and yield if not managed early.'
+        ),
+        'symptoms': [
+            'Visible spots/patches on leaves',
+            'Discoloration (yellowing/browning) or irregular patterns',
+            'Reduced vigor and slower growth',
+            'Possible spread to other leaves/plant parts',
+        ],
+        'treatment': [
+            'Remove heavily affected leaves and sanitize tools.',
+            'Improve airflow and avoid wetting foliage.',
+            'Use an appropriate control option based on diagnosis (fungal/bacterial/pest).',
+        ],
+        'prevention': [
+            'Use clean planting material and practice crop rotation.',
+            'Maintain proper spacing and field sanitation.',
+            'Monitor regularly and act early at first symptoms.',
+        ],
+    }
+    return enrich_disease_info(class_name, fallback)
+
+
+def _decode_uploaded_image(file_storage):
+    """Read and decode an uploaded image file, returning (Image, None) or (None, error_response)."""
+    file_data = file_storage.read()
+    if not file_data:
+        return None, (jsonify({'error': 'Uploaded image file is empty.', 'code': 'INVALID_IMAGE'}), 400)
+    try:
+        image = Image.open(io.BytesIO(file_data)).convert('RGB')
+        return image, None
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None, (jsonify({
+            'error': 'Invalid or corrupted image file. Please upload a valid image (JPG, PNG, WEBP).',
+            'code': 'INVALID_IMAGE'
+        }), 400)
+
+
+def _non_leaf_error_response(prediction_result):
+    """Build standardized 400 response when an image fails the leaf validation gate."""
+    analysis = prediction_result.get('real_time_analysis', {}) if isinstance(prediction_result, dict) else {}
+    indicators = analysis.get('health_indicators', {}) if isinstance(analysis, dict) else {}
+    return jsonify({
+        'error': 'Uploaded image does not appear to be a clear leaf image. Please upload a close leaf photo.',
+        'code': 'NON_LEAF_IMAGE',
+        'green_dominance': float(indicators.get('green_dominance', 0.0)),
+        'green_ratio': float(indicators.get('green_ratio', 0.0)),
+        'edge_density': float(indicators.get('edge_density', 0.0)),
+        'face_count': int(indicators.get('face_count', 0)),
+        'leaf_score': int(prediction_result.get('leaf_score', 0))
+    }), 400
+
+
+@app.route('/')
+def index():
+    """Serve the main page"""
+    return render_template('index.html')
+
+@app.route('/predict', methods=['POST'])
+def predict():
+    """Handle image upload and disease prediction"""
+    try:
+        ensure_model_loaded()
+
+        if 'image' not in request.files:
+            return jsonify({'error': 'No image file provided'}), 400
+        
+        file = request.files['image']
+        if file.filename == '':
+            return jsonify({'error': 'No image file selected'}), 400
+        
+        # Read and process the image
+        image, decode_err = _decode_uploaded_image(file)
+        if decode_err:
+            return decode_err
+
+        # Image quality gate
+        quality = assess_image_quality(image)
+        
+        # Get plant type from form data
+        plant_type = request.form.get('plant_type', '').strip()
+        if not plant_type:
+            plant_type = None
+
+        # Enforce crop selection to avoid cross-crop false positives.
+        if STRICT_REQUIRE_PLANT_TYPE and not plant_type:
+            return jsonify({
+                'error': 'Please provide plant type (crop name) for reliable prediction.',
+                'code': 'PLANT_TYPE_REQUIRED',
+                'supported_plant_types': sorted(list(crop_type_to_indices.keys())) if crop_type_to_indices else []
+            }), 400
+        
+        # Check if user wants to save image to database (default: True if confidence high)
+        save_to_db = request.form.get('save_to_database', 'true').lower() == 'true'
+        
+        # Make prediction
+        intelligent_prediction = predict_disease(image, plant_type)
+        
+        if intelligent_prediction is None or 'error' in intelligent_prediction:
+            error_msg = intelligent_prediction.get('error', 'Prediction failed') if intelligent_prediction else 'Prediction failed'
+            return jsonify({'error': error_msg}), 500
+
+        # Hard block for non-leaf uploads (restores previous behavior).
+        # The classifier is closed-set and would otherwise force a disease class.
+        if isinstance(intelligent_prediction, dict) and not bool(intelligent_prediction.get('likely_leaf', True)):
+            return _non_leaf_error_response(intelligent_prediction)
+        
+        predicted_class = intelligent_prediction['class']
+        confidence = intelligent_prediction['confidence']
+
+        # External AI API is intentionally disabled for local-model-only operation.
+        external_ai = None
+        should_call_external_ai = False
+        if should_call_external_ai:
+            external_ai = get_external_ai_second_opinion(image, intelligent_prediction, plant_type=plant_type)
+            if external_ai:
+                ai_label = external_ai.get('predicted_class')
+                ai_conf = float(external_ai.get('confidence', 0.0))
+                ai_label_known = bool(external_ai.get('predicted_class_in_model'))
+                if ai_label_known and ai_label and ai_conf >= 0.80 and (
+                    bool(intelligent_prediction.get('is_uncertain')) or ai_conf > float(confidence) + 0.12
+                ):
+                    predicted_class = ai_label
+                    confidence = ai_conf
+                    intelligent_prediction['class'] = ai_label
+                    intelligent_prediction['confidence'] = ai_conf
+                    intelligent_prediction['method'] = 'external_ai_override'
+
+        # Local rejection path: for low-confidence / ambiguous predictions,
+        # mark as unknown so your model does not force a wrong disease label.
+        if ENABLE_LOCAL_UNKNOWN_REJECTION and bool(intelligent_prediction.get('is_uncertain')):
+            intelligent_prediction['original_cnn_class'] = predicted_class
+            intelligent_prediction['original_cnn_confidence'] = float(confidence)
+            predicted_class = UNKNOWN_REVIEW_LABEL
+            confidence = float(intelligent_prediction.get('cnn_confidence', confidence))
+            intelligent_prediction['class'] = predicted_class
+            intelligent_prediction['confidence'] = confidence
+            intelligent_prediction['method'] = 'local_unknown_rejection'
+        
+        # Auto-save image to database if similarity matching was used and confidence is high
+        image_saved = None
+        if save_to_db and confidence >= 0.7:
+            # Check if similarity matching was used (more reliable for auto-saving)
+            prediction_method = intelligent_prediction.get('method', '')
+            if prediction_method in ['real_photo_similarity', 'cnn_known_crop']:
+                # Save image to the correct directory
+                save_result = image_saver.save_image_to_database(
+                    image, 
+                    predicted_class, 
+                    confidence,
+                    min_confidence=0.7
+                )
+                
+                if save_result['success']:
+                    image_saved = {
+                        'saved': True,
+                        'path': save_result['path'],
+                        'message': save_result['message'],
+                        'is_duplicate': save_result.get('is_duplicate', False)
+                    }
+                    
+                    if save_result.get('is_duplicate', False):
+                        print(f"Replaced duplicate image: {save_result['path']}")
+                        image_saved['message'] = f"Replaced duplicate image in {predicted_class}"
+                    else:
+                        print(f"Auto-saved new user image: {save_result['path']}")
+                    
+                    # Add image to feature database only if similarity predictor is already loaded.
+                    # This prevents long request blocking due to lazy initialization.
+                    if similarity_predictor:
+                        try:
+                            # Extract plant and disease from predicted_class
+                            parts = predicted_class.split('___')
+                            if len(parts) == 2:
+                                plant = parts[0]
+                                disease = parts[1]
+                                
+                                # If duplicate was replaced, we need to update the feature database entry
+                                if save_result.get('is_duplicate', False):
+                                    # Remove old entry and add new one
+                                    # Find and remove old entry by path
+                                    old_key = None
+                                    for key, info in similarity_predictor.image_info.items():
+                                        if info['path'] == save_result['path']:
+                                            old_key = key
+                                            break
+                                    
+                                    if old_key:
+                                        del similarity_predictor.feature_database[old_key]
+                                        del similarity_predictor.image_info[old_key]
+                                
+                                # Add to feature database
+                                added = similarity_predictor.add_image_to_database(
+                                    save_result['path'],
+                                    plant,
+                                    disease
+                                )
+                                if added:
+                                    image_saved['feature_db_updated'] = True
+                                    print("Updated feature database for similarity matching")
+                        except Exception as e:
+                            print(f"Warning: Could not update feature database: {e}")
+                            image_saved['feature_db_updated'] = False
+                else:
+                    image_saved = {
+                        'saved': False,
+                        'message': save_result['message'],
+                        'is_duplicate': save_result.get('is_duplicate', False)
+                    }
+                    if save_result.get('is_duplicate', False):
+                        print(f"Skipped duplicate image: {save_result.get('message', 'Duplicate found')}")
+        
+        # Get disease information for top-1 prediction
+        disease_data = get_disease_data_for_class(predicted_class, requested_plant_type=plant_type)
+        
+        # Determine if the plant is healthy
+        is_healthy = 'healthy' in predicted_class.lower()
+        db_entry_exists = db.get_disease_info(predicted_class) is not None
+        
+        leaf_health_summary = build_leaf_health_summary(
+            intelligent_prediction.get('real_time_analysis') if isinstance(intelligent_prediction, dict) else {},
+            quality
+        )
+
+        response = {
+            'prediction': predicted_class,
+            'confidence': confidence,
+            'is_healthy': is_healthy,
+            'disease_info': disease_data,
+            'image_quality': quality,
+            'leaf_health_summary': leaf_health_summary,
+            'disease_in_database': db_entry_exists
+        }
+        if external_ai:
+            response['external_ai_opinion'] = external_ai
+        
+        # Add plant validation information if available
+        if isinstance(intelligent_prediction, dict):
+            if 'plant_validation' in intelligent_prediction:
+                response['plant_validation'] = intelligent_prediction['plant_validation']
+            
+            if 'plant_type_warning' in intelligent_prediction:
+                response['plant_type_warning'] = intelligent_prediction['plant_type_warning']
+            
+            if 'suggested_plant_type' in intelligent_prediction:
+                response['suggested_plant_type'] = intelligent_prediction['suggested_plant_type']
+            
+            if 'original_plant_type' in intelligent_prediction:
+                response['original_plant_type'] = intelligent_prediction['original_plant_type']
+            
+            if 'method' in intelligent_prediction:
+                response['method'] = intelligent_prediction['method']
+            if 'tta_applied' in intelligent_prediction:
+                response['tta_applied'] = intelligent_prediction['tta_applied']
+            
+            if 'plant_type' in intelligent_prediction:
+                response['plant_type'] = intelligent_prediction['plant_type']
+
+            # Add raw CNN info and top-3 predictions if available
+            if 'cnn_prediction' in intelligent_prediction:
+                response['cnn_prediction'] = intelligent_prediction['cnn_prediction']
+            if 'cnn_confidence' in intelligent_prediction:
+                response['cnn_confidence'] = intelligent_prediction['cnn_confidence']
+            if 'top3_predictions' in intelligent_prediction:
+                response['top3_predictions'] = intelligent_prediction['top3_predictions']
+                top3_disease_info = []
+                for pred in intelligent_prediction['top3_predictions']:
+                    cls = pred.get('class')
+                    if not cls:
+                        continue
+                    top3_disease_info.append({
+                        'class': cls,
+                        'confidence': pred.get('confidence'),
+                        'disease_info': get_disease_data_for_class(cls, requested_plant_type=plant_type)
+                    })
+                response['top3_disease_info'] = top3_disease_info
+                diff_note = build_differential_note(top3_disease_info)
+                if diff_note:
+                    response['differential_note'] = diff_note
+            if 'is_uncertain' in intelligent_prediction:
+                response['is_uncertain'] = intelligent_prediction['is_uncertain']
+
+        needs_unknown_leaf_help = (
+            not db_entry_exists
+            or bool(response.get('is_uncertain'))
+            or predicted_class.lower() == 'unknown'
+            or predicted_class.lower().startswith('unknown___')
+        )
+        if needs_unknown_leaf_help:
+            response['ai_help'] = build_unknown_leaf_ai_help(
+                prediction_result=intelligent_prediction if isinstance(intelligent_prediction, dict) else {},
+                image_quality=quality if isinstance(quality, dict) else {},
+                requested_plant_type=plant_type
+            )
+            response['ai_unknown_diagnosis'] = build_ai_unknown_disease_profile(
+                prediction_result=intelligent_prediction if isinstance(intelligent_prediction, dict) else {},
+                image_quality=quality if isinstance(quality, dict) else {},
+                requested_plant_type=plant_type
+            )
+            # Lightweight analytics log for retraining priorities:
+            # capture uncertain/unknown cases seen in production usage.
+            try:
+                os.makedirs('data', exist_ok=True)
+                uncertain_path = os.path.join('data', 'uncertain_cases.jsonl')
+                uncertain_payload = {
+                    'timestamp': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+                    'prediction': predicted_class,
+                    'confidence': float(confidence),
+                    'plant_type': plant_type,
+                    'is_uncertain': bool(response.get('is_uncertain')),
+                    'image_quality_issues': quality.get('issues', []) if isinstance(quality, dict) else [],
+                    'top3_predictions': response.get('top3_predictions', []),
+                }
+                with open(uncertain_path, 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(uncertain_payload, ensure_ascii=False) + '\n')
+            except Exception as _log_err:
+                print(f"Warning: Could not log uncertain case: {_log_err}")
+        
+        # Add image save information if image was saved
+        if image_saved:
+            response['image_saved'] = image_saved
+        
+        return jsonify(response)
+    
+    except Exception as e:
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/api/feedback', methods=['POST'])
+def submit_feedback():
+    """Store user feedback for future retraining/data quality improvement."""
+    try:
+        data = request.get_json(silent=True) or {}
+        payload = {
+            'timestamp': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+            'prediction': data.get('prediction'),
+            'is_correct': data.get('is_correct'),
+            'expected_label': data.get('expected_label'),
+            'notes': data.get('notes'),
+            'confidence': data.get('confidence'),
+            'plant_type': data.get('plant_type'),
+        }
+
+        os.makedirs('data', exist_ok=True)
+        feedback_path = os.path.join('data', 'prediction_feedback.jsonl')
+        with open(feedback_path, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(payload, ensure_ascii=False) + '\n')
+
+        return jsonify({'success': True, 'message': 'Feedback saved'})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/debug')
+def debug():
+    """Debug page for testing functionality"""
+    return jsonify({
+        'status': 'debug',
+        'model_loaded': model is not None,
+        'similarity_predictor': similarity_predictor is not None,
+        'improved_predictor': improved_predictor is not None,
+        'database_ready': db is not None
+    })
+
+@app.route('/health')
+def health_check():
+    """Health check endpoint"""
+    ensure_model_loaded()
+    return jsonify({'status': 'healthy', 'model_loaded': model is not None})
+
+
+@app.route('/api/disease/<path:class_name>')
+def api_disease_details(class_name):
+    """Return richer disease details for a given class label."""
+    try:
+        class_name = (class_name or "").strip()
+        info = db.get_disease_info(class_name) or {}
+        json_info = get_disease_json_info(class_name)
+        if isinstance(json_info, dict):
+            merged = dict(info)
+            merged.update(json_info)
+            return jsonify(enrich_disease_info(class_name, merged))
+        if info:
+            return jsonify(enrich_disease_info(class_name, info))
+        return jsonify(enrich_disease_info(class_name, {"name": class_name, "description": "No record found."}))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/analyze', methods=['POST'])
+def analyze_image():
+    """Enhanced real-time image analysis endpoint"""
+    try:
+        ensure_model_loaded()
+
+        if 'image' not in request.files:
+            return jsonify({'error': 'No image file provided'}), 400
+        
+        file = request.files['image']
+        if file.filename == '':
+            return jsonify({'error': 'No image file selected'}), 400
+        
+        # Read and process the image
+        image, decode_err = _decode_uploaded_image(file)
+        if decode_err:
+            return decode_err
+
+        quality = assess_image_quality(image)
+        plant_type = request.form.get('plant_type', '').strip() or None
+        
+        # Get prediction
+        intelligent_prediction = predict_disease(image, plant_type)
+        
+        if intelligent_prediction is None or 'error' in intelligent_prediction:
+            error_msg = intelligent_prediction.get('error', 'Prediction failed') if intelligent_prediction else 'Prediction failed'
+            return jsonify({'error': error_msg}), 500
+
+        if isinstance(intelligent_prediction, dict) and not bool(intelligent_prediction.get('likely_leaf', True)):
+            return _non_leaf_error_response(intelligent_prediction)
+        
+        predicted_class = intelligent_prediction['class']
+        confidence = intelligent_prediction['confidence']
+        if ENABLE_LOCAL_UNKNOWN_REJECTION and bool(intelligent_prediction.get('is_uncertain')):
+            predicted_class = UNKNOWN_REVIEW_LABEL
+            confidence = float(intelligent_prediction.get('cnn_confidence', confidence))
+            intelligent_prediction['method'] = 'local_unknown_rejection'
+        
+        analysis = intelligent_prediction.get('real_time_analysis')
+        if not analysis:
+            img_array = np.array(image)
+            analysis = real_time_image_analysis(img_array, predicted_class, confidence)
+        
+        # Get enriched disease information
+        disease_data = get_disease_data_for_class(predicted_class, requested_plant_type=plant_type)
+        leaf_health_summary = build_leaf_health_summary(analysis, quality)
+        
+        response = {
+            'prediction': predicted_class,
+            'confidence': confidence,
+            'is_healthy': 'healthy' in predicted_class.lower(),
+            'is_uncertain': bool(intelligent_prediction.get('is_uncertain', False)),
+            'top3_predictions': intelligent_prediction.get('top3_predictions', []),
+            'image_quality': quality,
+            'leaf_health_summary': leaf_health_summary,
+            'disease_info': disease_data,
+            'real_time_analysis': analysis,
+            'tta_applied': bool(intelligent_prediction.get('tta_applied', False)),
+            'timestamp': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        }
+        
+        # Add method information if available
+        if isinstance(intelligent_prediction, dict) and 'method' in intelligent_prediction:
+            response['method'] = intelligent_prediction['method']
+        if isinstance(intelligent_prediction, dict) and 'plant_type_warning' in intelligent_prediction:
+            response['plant_type_warning'] = intelligent_prediction['plant_type_warning']
+        
+        return jsonify(response)
+    
+    except Exception as e:
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
+@app.route('/api/database/export', methods=['GET'])
+def export_database():
+    """Export database to JSON"""
+    try:
+        format_type = request.args.get('format', 'json').lower()
+        filename = request.args.get('filename', None)
+        
+        if format_type == 'json':
+            output_path = filename or 'exported_disease_data.json'
+            success = external_db.export_to_json(output_path)
+            if success:
+                return jsonify({
+                    'success': True,
+                    'message': f'Database exported to {output_path}',
+                    'file': output_path
+                })
+            else:
+                return jsonify({'success': False, 'error': 'Export failed'}), 500
+        
+        elif format_type == 'csv':
+            output_path = filename or 'exported_disease_data.csv'
+            success = external_db.export_to_csv(output_path)
+            if success:
+                return jsonify({
+                    'success': True,
+                    'message': f'Database exported to {output_path}',
+                    'file': output_path
+                })
+            else:
+                return jsonify({'success': False, 'error': 'Export failed'}), 500
+        else:
+            return jsonify({'success': False, 'error': 'Invalid format. Use json or csv'}), 400
+            
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/database/import', methods=['POST'])
+def import_database():
+    """Import database from JSON/CSV file"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({'success': False, 'error': 'No file provided'}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'success': False, 'error': 'No file selected'}), 400
+        
+        format_type = request.form.get('format', 'json').lower()
+        
+        # Save uploaded file temporarily
+        import tempfile
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.json' if format_type == 'json' else '.csv') as tmp_file:
+            file.save(tmp_file.name)
+            tmp_path = tmp_file.name
+        
+        try:
+            if format_type == 'json':
+                count = external_db.import_from_json(tmp_path)
+            elif format_type == 'csv':
+                count = external_db.import_from_csv(tmp_path)
+            else:
+                return jsonify({'success': False, 'error': 'Invalid format. Use json or csv'}), 400
+            
+            return jsonify({
+                'success': True,
+                'message': f'Successfully imported {count} diseases',
+                'imported_count': count
+            })
+        finally:
+            # Clean up temp file
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/database/import-url', methods=['POST'])
+def import_from_url():
+    """Import database from external URL"""
+    try:
+        data = request.get_json()
+        if not data or 'url' not in data:
+            return jsonify({'success': False, 'error': 'URL not provided'}), 400
+        
+        url = data['url']
+        format_type = data.get('format', 'json').lower()
+        
+        count = external_db.import_from_url(url, format_type)
+        
+        return jsonify({
+            'success': True,
+            'message': f'Successfully imported {count} diseases from URL',
+            'imported_count': count
+        })
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/database/sync', methods=['POST'])
+def sync_database():
+    """Sync database with external source"""
+    try:
+        data = request.get_json()
+        if not data or 'url' not in data:
+            return jsonify({'success': False, 'error': 'URL not provided'}), 400
+        
+        url = data['url']
+        format_type = data.get('format', 'json').lower()
+        
+        result = external_db.sync_with_external(url, format_type)
+        
+        return jsonify(result)
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/database/stats', methods=['GET'])
+def database_stats():
+    """Get database statistics"""
+    try:
+        stats = external_db.get_database_stats()
+        return jsonify({
+            'success': True,
+            'stats': stats
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/database/update-features', methods=['POST'])
+def update_feature_database():
+    """Manually update feature database from saved images"""
+    try:
+        ensure_helpers(load_similarity=True)
+        if similarity_predictor:
+            payload = request.get_json(silent=True) or {}
+            dataset_dir = payload.get('dataset_dir') or payload.get('datasetDir') or None
+            recursive = payload.get('recursive', True)
+            supported_crops = payload.get('supported_crops') or payload.get('supportedCrops') or None
+            max_images_total = payload.get('max_images_total') or payload.get('maxImagesTotal') or 2000
+            max_images_per_class = payload.get('max_images_per_class') or payload.get('maxImagesPerClass') or 250
+
+            # Allow passing supported_crops as comma-separated string
+            if isinstance(supported_crops, str):
+                supported_crops = [x.strip() for x in supported_crops.split(',') if x.strip()]
+
+            similarity_predictor.create_database(
+                dataset_dir=dataset_dir,
+                supported_crops=supported_crops,
+                recursive=bool(recursive),
+                max_images_total=int(max_images_total) if max_images_total is not None else 0,
+                max_images_per_class=int(max_images_per_class) if max_images_per_class is not None else 0,
+            )
+            return jsonify({
+                'success': True,
+                'message': 'Feature database updated successfully',
+                'image_count': len(similarity_predictor.feature_database),
+                'dataset_dir': dataset_dir or os.environ.get("REAL_PHOTO_DATASET_DIR") or "data/train",
+                'recursive': bool(recursive),
+                'supported_crops': supported_crops or ['Apple', 'Corn', 'Grape', 'Tomato', 'Potato', 'Peach', 'Pepper', 'Strawberry'],
+                'max_images_total': int(max_images_total) if max_images_total is not None else 0,
+                'max_images_per_class': int(max_images_per_class) if max_images_per_class is not None else 0,
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Similarity predictor not initialized'
+            }), 500
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@app.route('/api/database/download', methods=['GET'])
+def download_database():
+    """Download database as JSON file"""
+    try:
+        format_type = request.args.get('format', 'json').lower()
+        
+        if format_type == 'json':
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.json') as tmp_file:
+                tmp_path = tmp_file.name
+            try:
+                if external_db.export_to_json(tmp_path):
+                    with open(tmp_path, 'rb') as f:
+                        payload = f.read()
+                    from flask import send_file
+                    return send_file(
+                        io.BytesIO(payload),
+                        mimetype='application/json',
+                        as_attachment=True,
+                        download_name='disease_database.json'
+                    )
+                return jsonify({'error': 'Export failed'}), 500
+            finally:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+        else:
+            return jsonify({'error': 'Only JSON format supported for download'}), 400
+            
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+if __name__ == '__main__':
+    use_reloader = os.environ.get('FLASK_USE_RELOADER', '1').strip().lower() in ('1', 'true', 'yes')
+    # In Flask reloader mode, only load the heavy TensorFlow model in the worker process.
+    if (not use_reloader) or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        load_crop_disease_model()
+    # Default to HTTP for local development to avoid browser certificate warnings.
+    # Set FLASK_USE_HTTPS=1 if you explicitly want HTTPS with an ad-hoc cert.
+    use_https = os.environ.get('FLASK_USE_HTTPS', '0').strip().lower() in ('1', 'true', 'yes')
+    port = int(os.environ.get('PORT', '5000'))
+    if use_https:
+        app.run(debug=True, use_reloader=use_reloader, host='0.0.0.0', port=port, ssl_context='adhoc')
+    else:
+        app.run(debug=True, use_reloader=use_reloader, host='0.0.0.0', port=port)

@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+  <defs>
+    <!-- Background Grid -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#334155" stroke-width="0.5" opacity="0.3"/>
+    </pattern>
+    <!-- Markers for Arrows -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+    </marker>
+    <!-- Drop Shadows -->
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#020617" flood-opacity="0.5" />
+    </filter>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="1200" height="800" fill="#0f172a" />
+  <rect width="1200" height="800" fill="url(#grid)" />
+
+  <!-- Title -->
+  <text x="600" y="35" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="24" font-weight="bold" text-anchor="middle">
+    DATA FLOW DIAGRAM (DFD LEVEL 1)
+  </text>
+  <text x="600" y="57" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="14" text-anchor="middle">
+    Crop Disease Prediction System Process and Data Pipelines
+  </text>
+
+  <!-- ================= DATA FLOW LINES ================= -->
+  <!-- User -> P1 (Image + Type) -->
+  <path d="M 150 380 L 220 380" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="185" y="372" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10" text-anchor="middle">Upload Image</text>
+
+  <!-- P1 -> P2 (Raw data) -->
+  <path d="M 360 380 L 430 380" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="395" y="372" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10" text-anchor="middle">Raw Image</text>
+
+  <!-- P2 -> P3 (CNN input) -->
+  <path d="M 510 340 L 510 240 L 660 240" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="545" y="232" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10">224x224 Array</text>
+
+  <!-- P2 -> P4 (Heuristics) -->
+  <path d="M 590 380 L 660 380" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="625" y="372" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10" text-anchor="middle">RGB Array</text>
+
+  <!-- P2 -> P5 (Similarity) -->
+  <path d="M 510 420 L 510 520 L 660 520" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="545" y="532" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10">Raw Photo</text>
+
+  <!-- P5 <-> D2 (Pickle Database) -->
+  <path d="M 740 560 L 740 600 L 510 600 L 510 560" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <path d="M 510 560 L 510 600 L 740 600 L 740 560" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="625" y="615" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10" text-anchor="middle">Feature Matches &amp; Cosine Scores</text>
+
+  <!-- P3 -> P6 (Vision AI Fallback) -->
+  <path d="M 820 240 L 900 240" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="860" y="232" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10" text-anchor="middle">Uncertain Label</text>
+
+  <!-- P3, P4, P5, P6 -> P7 (Gather diagnosis) -->
+  <path d="M 820 240 L 860 240 L 860 360 L 900 360" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <path d="M 820 380 L 900 380" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <path d="M 820 520 L 860 520 L 860 400 L 900 400" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <path d="M 980 280 L 980 340" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <!-- P7 <-> D1 (SQLite lookup) -->
+  <path d="M 1060 380 L 1100 380 L 1100 460 L 1060 460" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <path d="M 1060 460 L 1100 460 L 1100 380 L 1060 380" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="1115" y="425" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10">Disease Info Query</text>
+
+  <!-- P7 -> User (Result output) -->
+  <path d="M 980 340 L 980 120 L 100 120 L 100 340" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#arrow-purple)" />
+  <text x="540" y="112" fill="#a78bfa" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">Report (Diagnosis, Confidence, Treatments)</text>
+
+  <!-- User -> P8 (Feedback upload) -->
+  <path d="M 100 420 L 100 590 L 220 590" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-purple)" />
+  <text x="135" y="582" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10">Feedback Input</text>
+
+  <!-- P8 -> D3 (Save Sample) -->
+  <path d="M 300 630 L 300 690" fill="none" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="315" y="665" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="10">Save Verified Sample</text>
+
+
+  <!-- ================= ENTITIES & STORES & PROCESSES ================= -->
+
+  <!-- External Entity: User -->
+  <g filter="url(#shadow)">
+    <rect x="50" y="340" width="100" height="80" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="2" />
+    <text x="100" y="385" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">User / Grower</text>
+  </g>
+
+  <!-- Process 1.0: Image Upload & Form Input -->
+  <g filter="url(#shadow)">
+    <rect x="220" y="340" width="140" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="290" y="375" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">1.0</text>
+    <text x="290" y="393" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Upload &amp; Form Input</text>
+  </g>
+
+  <!-- Process 2.0: Preprocessing & Quality Check -->
+  <g filter="url(#shadow)">
+    <rect x="430" y="340" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="510" y="375" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">2.0</text>
+    <text x="510" y="393" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Preprocess &amp; Quality</text>
+  </g>
+
+  <!-- Process 3.0: CNN Disease Inference -->
+  <g filter="url(#shadow)">
+    <rect x="660" y="200" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="740" y="235" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">3.0</text>
+    <text x="740" y="253" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">CNN Inference</text>
+  </g>
+
+  <!-- Process 4.0: Heuristic Rules Validation -->
+  <g filter="url(#shadow)">
+    <rect x="660" y="340" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="740" y="375" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">4.0</text>
+    <text x="740" y="393" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Heuristic Rules Check</text>
+  </g>
+
+  <!-- Process 5.0: Similarity Feature Matching -->
+  <g filter="url(#shadow)">
+    <rect x="660" y="480" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="740" y="515" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">5.0</text>
+    <text x="740" y="533" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Similarity Matching</text>
+  </g>
+
+  <!-- Process 6.0: Vision AI Override Fallback -->
+  <g filter="url(#shadow)">
+    <rect x="900" y="200" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="980" y="235" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">6.0</text>
+    <text x="980" y="253" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Vision AI Fallback</text>
+  </g>
+
+  <!-- Process 7.0: Diagnosis Enrichment -->
+  <g filter="url(#shadow)">
+    <rect x="900" y="340" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="980" y="375" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">7.0</text>
+    <text x="980" y="393" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Diagnosis Enrichment</text>
+  </g>
+
+  <!-- Process 8.0: Feedback & Sample Saving -->
+  <g filter="url(#shadow)">
+    <rect x="220" y="550" width="160" height="80" rx="40" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+    <text x="300" y="585" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">8.0</text>
+    <text x="300" y="603" fill="#cbd5e1" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="11" text-anchor="middle">Feedback &amp; Save</text>
+  </g>
+
+  <!-- Data Store D1: SQLite Database -->
+  <g filter="url(#shadow)">
+    <!-- Cylinder representation for DB -->
+    <path d="M 900 440 A 80 15 0 1 0 1060 440 A 80 15 0 1 0 900 440" fill="#1e1b4b" stroke="#818cf8" stroke-width="2" />
+    <path d="M 900 440 L 900 490 A 80 15 0 0 0 1060 490 L 1060 440" fill="#1e1b4b" stroke="#818cf8" stroke-width="2" />
+    <text x="980" y="470" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">D1: SQLite Database</text>
+  </g>
+
+  <!-- Data Store D2: Feature Database (Pickle) -->
+  <g filter="url(#shadow)">
+    <path d="M 430 500 A 80 15 0 1 0 590 500 A 80 15 0 1 0 430 500" fill="#1e1b4b" stroke="#818cf8" stroke-width="2" />
+    <path d="M 430 500 L 430 550 A 80 15 0 0 0 590 550 L 590 500" fill="#1e1b4b" stroke="#818cf8" stroke-width="2" />
+    <text x="510" y="530" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">D2: Feature DB (.pkl)</text>
+  </g>
+
+  <!-- Data Store D3: Image Dataset -->
+  <g filter="url(#shadow)">
+    <rect x="220" y="690" width="160" height="50" rx="4" fill="#0f172a" stroke="#818cf8" stroke-width="2" stroke-dasharray="3,3" />
+    <text x="300" y="720" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">D3: Image Dataset</text>
+  </g>
+
+</svg>

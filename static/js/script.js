@@ -1,0 +1,1947 @@
+// JavaScript for AI Crop Disease Predictor
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Initialize the application
+    initializeApp();
+    setupWebcamEventListeners();
+});
+
+let webcamStream = null;
+
+// Store selected image for both file-picker and drag-drop flows
+let selectedImageFile = null;
+let selectedImageName = 'uploaded-image.jpg';
+let isPredicting = false;
+let lastAnalyzedImageSrc = '';
+let lastAnalyzedImageName = '';
+let loadingShowTimer = null;
+let loadingRevealTimer = null;
+let resultsShowTimer = null;
+let resultsRevealTimer = null;
+let previewRevealTimer = null;
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function clearPendingUiTimers() {
+    [loadingShowTimer, loadingRevealTimer, resultsShowTimer, resultsRevealTimer, previewRevealTimer].forEach(id => {
+        if (id !== null) clearTimeout(id);
+    });
+    loadingShowTimer = null;
+    loadingRevealTimer = null;
+    resultsShowTimer = null;
+    resultsRevealTimer = null;
+    previewRevealTimer = null;
+}
+
+function revealProgressiveSections(container) {
+    if (!container) return;
+    const revealSections = Array.from(container.querySelectorAll('.progressive-section'));
+    revealSections.forEach((el, idx) => {
+        setTimeout(() => el.classList.add('is-visible'), idx * 120);
+    });
+}
+
+function restorePreviewAfterError() {
+    const imagePreview = document.getElementById('imagePreview');
+    const uploadArea = document.getElementById('uploadArea');
+    const results = document.getElementById('results');
+    if (selectedImageFile && imagePreview) {
+        imagePreview.classList.remove('d-none');
+        imagePreview.style.opacity = '1';
+        imagePreview.style.transform = '';
+        if (uploadArea) uploadArea.classList.add('d-none');
+        if (results) results.classList.add('d-none');
+    }
+}
+
+function initializeApp() {
+    // Initialize accessibility display preferences
+    setupAccessibilityControls();
+
+    // Set up event listeners
+    setupEventListeners();
+
+    // Initialize smooth scrolling for navigation links
+    initializeSmoothScrolling();
+
+    // Initialize drag and drop functionality
+    initializeDragAndDrop();
+
+    // Add fallback navigation
+    setupFallbackNavigation();
+    setupBackToTop();
+    setupActiveNavState();
+    updatePredictReadiness(false, 'Upload a leaf image to start analysis');
+
+    // Keep plant-name option user-controlled
+}
+
+function setupAccessibilityControls() {
+    const contrastBtn = document.getElementById('toggleContrastBtn');
+    const largeTextBtn = document.getElementById('toggleLargeTextBtn');
+
+    const applyPrefs = () => {
+        const highContrast = localStorage.getItem('cropAiHighContrast') === '1';
+        const largeText = localStorage.getItem('cropAiLargeText') === '1';
+        document.body.classList.toggle('high-contrast', highContrast);
+        document.body.classList.toggle('large-text', largeText);
+        if (contrastBtn) {
+            contrastBtn.classList.toggle('active', highContrast);
+            contrastBtn.setAttribute('aria-pressed', String(highContrast));
+        }
+        if (largeTextBtn) {
+            largeTextBtn.classList.toggle('active', largeText);
+            largeTextBtn.setAttribute('aria-pressed', String(largeText));
+        }
+    };
+
+    applyPrefs();
+
+    if (contrastBtn) {
+        contrastBtn.addEventListener('click', () => {
+            const next = localStorage.getItem('cropAiHighContrast') !== '1';
+            localStorage.setItem('cropAiHighContrast', next ? '1' : '0');
+            applyPrefs();
+        });
+    }
+
+    if (largeTextBtn) {
+        largeTextBtn.addEventListener('click', () => {
+            const next = localStorage.getItem('cropAiLargeText') !== '1';
+            localStorage.setItem('cropAiLargeText', next ? '1' : '0');
+            applyPrefs();
+        });
+    }
+}
+
+function stopSpeechSummary() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+            window.speechSynthesis.cancel();
+        } catch (_e) {
+            // ignore
+        }
+    }
+    const readBtn = document.getElementById('readAloudBtn');
+    if (readBtn) {
+        readBtn.dataset.speaking = 'false';
+        readBtn.setAttribute('aria-pressed', 'false');
+        readBtn.innerHTML = '<i class="fas fa-volume-up me-1" aria-hidden="true"></i>Read Aloud';
+    }
+}
+
+function toggleSpeechSummary(summaryText) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        showAlert('Read Aloud is not supported in this browser.', 'info');
+        return;
+    }
+    const readBtn = document.getElementById('readAloudBtn');
+    const isSpeaking = readBtn && readBtn.dataset.speaking === 'true';
+    if (isSpeaking) {
+        stopSpeechSummary();
+        return;
+    }
+    stopSpeechSummary();
+    try {
+        const utterance = new SpeechSynthesisUtterance(summaryText);
+        utterance.rate = 0.96;
+        utterance.onend = () => stopSpeechSummary();
+        utterance.onerror = () => stopSpeechSummary();
+        if (readBtn) {
+            readBtn.dataset.speaking = 'true';
+            readBtn.setAttribute('aria-pressed', 'true');
+            readBtn.innerHTML = '<i class="fas fa-stop me-1" aria-hidden="true"></i>Stop Reading';
+        }
+        window.speechSynthesis.speak(utterance);
+    } catch (_e) {
+        stopSpeechSummary();
+    }
+}
+
+function updatePredictReadiness(isReady, message = '') {
+    const hint = document.getElementById('predictStatusHint');
+    const predictBtn = document.getElementById('predictBtn');
+    if (hint) {
+        const cls = isReady ? 'status-ready' : (isPredicting ? 'status-busy' : 'status-idle');
+        const text = message || (isReady ? 'Image ready for analysis' : 'Upload a leaf image to start analysis');
+        hint.innerHTML = `<span class="status-pill ${cls}">${text}</span>`;
+    }
+    if (predictBtn) {
+        predictBtn.disabled = !isReady || isPredicting;
+    }
+}
+
+function setPredictBusy(busy) {
+    isPredicting = busy;
+    const predictBtn = document.getElementById('predictBtn');
+    const hasImage = !!selectedImageFile;
+    if (predictBtn) {
+        predictBtn.disabled = busy || !hasImage;
+        predictBtn.innerHTML = busy
+            ? '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing...'
+            : '<i class="fas fa-brain me-2"></i>Predict Disease';
+    }
+    updatePredictReadiness(hasImage, busy ? 'Analyzing image...' : (hasImage ? 'Image ready for analysis' : 'Upload a leaf image to start analysis'));
+}
+
+function setupWebcamEventListeners() {
+    const btnModeUpload = document.getElementById('btnModeUpload');
+    const btnModeCamera = document.getElementById('btnModeCamera');
+    const uploadArea = document.getElementById('uploadArea');
+    const webcamArea = document.getElementById('webcamArea');
+    
+    if(btnModeUpload && btnModeCamera) {
+        btnModeUpload.addEventListener('click', () => {
+            btnModeUpload.classList.replace('btn-outline-success', 'btn-success');
+            btnModeCamera.classList.replace('btn-success', 'btn-outline-success');
+            btnModeUpload.setAttribute('aria-pressed', 'true');
+            btnModeCamera.setAttribute('aria-pressed', 'false');
+            uploadArea.classList.remove('d-none');
+            webcamArea.classList.add('d-none');
+            stopWebcam();
+        });
+        
+        btnModeCamera.addEventListener('click', () => {
+            btnModeCamera.classList.replace('btn-outline-success', 'btn-success');
+            btnModeUpload.classList.replace('btn-success', 'btn-outline-success');
+            btnModeCamera.setAttribute('aria-pressed', 'true');
+            btnModeUpload.setAttribute('aria-pressed', 'false');
+            webcamArea.classList.remove('d-none');
+            uploadArea.classList.add('d-none');
+        });
+    }
+
+    const startWebcamBtn = document.getElementById('startWebcamBtn');
+    const stopWebcamBtn = document.getElementById('stopWebcamBtn');
+    const captureWebcamBtn = document.getElementById('captureWebcamBtn');
+
+    if(startWebcamBtn) startWebcamBtn.addEventListener('click', startWebcam);
+    if(stopWebcamBtn) stopWebcamBtn.addEventListener('click', stopWebcam);
+    if(captureWebcamBtn) captureWebcamBtn.addEventListener('click', capturePhoto);
+}
+
+async function startWebcam() {
+    const video = document.getElementById('webcamVideo');
+    const container = document.getElementById('webcamContainer');
+    const prompt = document.getElementById('webcamStartPrompt');
+    const controls = document.getElementById('webcamControls');
+    const startWebcamBtn = document.getElementById('startWebcamBtn');
+    if (startWebcamBtn) {
+        startWebcamBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Starting...';
+        startWebcamBtn.disabled = true;
+    }
+    
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (startWebcamBtn) {
+            startWebcamBtn.innerHTML = '<i class="fas fa-power-off me-1"></i> Start Camera';
+            startWebcamBtn.disabled = false;
+        }
+        showAlert("Camera API is missing! This usually means you are not using https:// or your browser is too old.", "danger");
+        return;
+    }
+    
+    try {
+        try {
+            webcamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+        } catch (_primaryErr) {
+            // Desktop/laptop fallback when environment-facing camera is not available.
+            webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
+        video.srcObject = webcamStream;
+        
+        // Some browsers require explicit play
+        try {
+            await video.play();
+        } catch (e) {
+            console.log("Could not auto-play", e);
+        }
+        
+        prompt.classList.add('d-none');
+        container.classList.remove('d-none');
+        controls.classList.remove('d-none');
+        controls.classList.add('d-flex');
+        if (startWebcamBtn) {
+            startWebcamBtn.innerHTML = '<i class="fas fa-power-off me-1"></i> Start Camera';
+            startWebcamBtn.disabled = false;
+        }
+    } catch (err) {
+        if (startWebcamBtn) {
+            startWebcamBtn.innerHTML = '<i class="fas fa-power-off me-1"></i> Start Camera';
+            startWebcamBtn.disabled = false;
+        }
+        console.error("Error accessing webcam: ", err);
+        try {
+            showAlert(`Camera error (${err.name}): ${err.message}. Please check permissions and ensure HTTPS is used.`, "danger");
+        } catch(e) {
+            alert(`Camera error: ${err.message}`);
+        }
+        
+        // Final fallback alert if needed
+        setTimeout(() => {
+            if(document.querySelectorAll('.alert-custom').length === 0) {
+                alert("Could not access camera. Please check browser permissions and try again.");
+            }
+        }, 500);
+    }
+}
+
+function stopWebcam() {
+    if (webcamStream) {
+        webcamStream.getTracks().forEach(track => track.stop());
+        webcamStream = null;
+    }
+    
+    const container = document.getElementById('webcamContainer');
+    const prompt = document.getElementById('webcamStartPrompt');
+    const controls = document.getElementById('webcamControls');
+    const startWebcamBtn = document.getElementById('startWebcamBtn');
+    
+    if(container) container.classList.add('d-none');
+    if(prompt) prompt.classList.remove('d-none');
+    if(controls) {
+        controls.classList.remove('d-flex');
+        controls.classList.add('d-none');
+    }
+    if (startWebcamBtn) {
+        startWebcamBtn.innerHTML = '<i class="fas fa-power-off me-1"></i> Start Camera';
+        startWebcamBtn.disabled = false;
+    }
+}
+
+function capturePhoto() {
+    const video = document.getElementById('webcamVideo');
+    const canvas = document.getElementById('webcamCanvas');
+    
+    if (!webcamStream || !video || !video.videoWidth || !video.videoHeight) {
+        showAlert('Camera stream is not ready yet. Please wait a moment and try again.', 'warning');
+        return;
+    }
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    
+    canvas.toBlob((blob) => {
+        if (!blob) {
+            showAlert('Could not capture photo from camera. Please try again.', 'warning');
+            return;
+        }
+        const file = new File([blob], "webcam-capture.jpg", { type: "image/jpeg" });
+        stopWebcam();
+        
+        // Switch tabs back to "Upload Image" so the preview shows in the right container
+        const btnModeUpload = document.getElementById('btnModeUpload');
+        if(btnModeUpload) btnModeUpload.click();
+        
+        handleFile(file);
+    }, 'image/jpeg', 0.95);
+}
+
+function setupEventListeners() {
+    const imageInput = document.getElementById('imageInput');
+    const uploadArea = document.getElementById('uploadArea');
+    const chooseImageBtn = document.getElementById('chooseImageBtn');
+    const predictBtn = document.getElementById('predictBtn');
+    const changeImageBtn = document.getElementById('changeImageBtn');
+    const knowPlantName = document.getElementById('knowPlantName');
+    const plantNameInput = document.getElementById('plantNameInput');
+    const plantTypeInput = document.getElementById('plantType');
+
+    // Image input change event
+    if (imageInput) imageInput.addEventListener('change', handleImageSelect);
+
+    // Predict button click event
+    if (predictBtn) predictBtn.addEventListener('click', handlePrediction);
+
+    // Change image button click event
+    if (changeImageBtn) changeImageBtn.addEventListener('click', resetUpload);
+
+    // Attach plantType listeners once (avoids duplicate listeners on checkbox toggle)
+    if (plantTypeInput) {
+        plantTypeInput.addEventListener('focus', showPlantSuggestions);
+        plantTypeInput.addEventListener('blur', hidePlantSuggestions);
+        plantTypeInput.addEventListener('input', filterPlantSuggestions);
+    }
+
+    // Plant name checkbox event
+    if (knowPlantName && plantNameInput) {
+        knowPlantName.addEventListener('change', function () {
+            if (this.checked) {
+                plantNameInput.classList.remove('d-none');
+                // Add smooth animation
+                plantNameInput.style.opacity = '0';
+                plantNameInput.style.transform = 'translateY(-10px)';
+                setTimeout(() => {
+                    plantNameInput.style.transition = 'all 0.3s ease';
+                    plantNameInput.style.opacity = '1';
+                    plantNameInput.style.transform = 'translateY(0)';
+                }, 100);
+            } else {
+                plantNameInput.style.transition = 'all 0.3s ease';
+                plantNameInput.style.opacity = '0';
+                plantNameInput.style.transform = 'translateY(-10px)';
+                setTimeout(() => {
+                    plantNameInput.classList.add('d-none');
+                }, 300);
+            }
+        });
+    }
+
+    // Delegated actions inside prediction results (feedback + read-aloud)
+    const predictionResult = document.getElementById('predictionResult');
+    if (predictionResult) {
+        predictionResult.addEventListener('click', function (e) {
+            const feedbackBtn = e.target.closest('.feedback-btn');
+            if (feedbackBtn && !feedbackBtn.disabled) {
+                const isCorrect = feedbackBtn.dataset.correct === 'true';
+                const prediction = feedbackBtn.dataset.prediction || '';
+                const confidence = parseFloat(feedbackBtn.dataset.confidence || '0') || 0;
+                submitPredictionFeedback(isCorrect, prediction, confidence, feedbackBtn);
+                return;
+            }
+            const readBtn = e.target.closest('#readAloudBtn');
+            if (readBtn) {
+                toggleSpeechSummary(readBtn.dataset.summary || '');
+            }
+        });
+    }
+
+    // Keyboard accessibility for upload dropzone (Enter or Space triggers file picker)
+    if (uploadArea && imageInput) {
+        uploadArea.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                if (e.target.closest('button, input, a, label')) return;
+                e.preventDefault();
+                imageInput.click();
+            }
+        });
+    }
+
+    // Close plant suggestions when pressing Escape on plantType or suggestion buttons
+    const plantSuggestions = document.getElementById('plantSuggestions');
+    if (plantSuggestions) {
+        plantSuggestions.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                plantSuggestions.classList.add('d-none');
+                if (plantTypeInput) plantTypeInput.focus();
+            }
+        });
+        plantSuggestions.addEventListener('focusout', () => {
+            setTimeout(() => {
+                const active = document.activeElement;
+                if (active !== plantTypeInput && !plantSuggestions.contains(active)) {
+                    plantSuggestions.classList.add('d-none');
+                }
+            }, 150);
+        });
+    }
+    if (plantTypeInput) {
+        plantTypeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && plantSuggestions) {
+                plantSuggestions.classList.add('d-none');
+            }
+        });
+    }
+
+    // Plant suggestion buttons
+    document.addEventListener('click', function (e) {
+        if (e.target.classList.contains('plant-suggestion')) {
+            const plantType = document.getElementById('plantType');
+            if (plantType) {
+                plantType.value = e.target.dataset.plant;
+                plantType.style.transform = 'scale(1.05)';
+                setTimeout(() => {
+                    plantType.style.transform = 'scale(1)';
+                }, 200);
+                hidePlantSuggestions();
+            }
+        }
+    });
+
+    if (chooseImageBtn && imageInput) {
+        chooseImageBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            imageInput.click();
+        });
+    }
+
+    // Upload area click event
+    uploadArea.addEventListener('click', (e) => {
+        if (!document.getElementById('imagePreview').classList.contains('d-none')) {
+            return;
+        }
+        // Prevent duplicate file-dialog triggers when clicking interactive
+        // elements inside upload area (button/input/links).
+        const interactive = e.target.closest('button, input, a, label');
+        if (interactive) {
+            return;
+        }
+        imageInput.click();
+    });
+}
+
+function initializeSmoothScrolling() {
+    // Smooth scrolling for navigation links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+            e.preventDefault();
+            const href = this.getAttribute('href');
+            const target = document.querySelector(href);
+
+            console.log('Navigation clicked:', href, 'Target found:', !!target);
+
+            if (target) {
+                target.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            } else {
+                console.error('Target element not found for:', href);
+            }
+        });
+    });
+}
+
+function initializeDragAndDrop() {
+    const uploadArea = document.getElementById('uploadArea');
+
+    // Prevent default drag behaviors
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, preventDefaults, false);
+        document.body.addEventListener(eventName, preventDefaults, false);
+    });
+
+    // Highlight drop area when item is dragged over it
+    ['dragenter', 'dragover'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, highlight, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        uploadArea.addEventListener(eventName, unhighlight, false);
+    });
+
+    // Handle dropped files
+    uploadArea.addEventListener('drop', handleDrop, false);
+}
+
+function setupFallbackNavigation() {
+    // Add direct navigation handlers as fallback
+    const navLinks = {
+        'home': '#home',
+        'predict': '#predict',
+        'about': '#about'
+    };
+
+    // Add click handlers for navigation
+    document.addEventListener('click', function (e) {
+        const target = e.target;
+
+        // Check if it's a navigation link
+        if (target.classList.contains('nav-link') || target.closest('.nav-link')) {
+            const link = target.classList.contains('nav-link') ? target : target.closest('.nav-link');
+            const href = link.getAttribute('href');
+
+            if (href && href.startsWith('#')) {
+                e.preventDefault();
+                const targetElement = document.querySelector(href);
+
+                if (targetElement) {
+                    console.log('Fallback navigation to:', href);
+                    targetElement.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                } else {
+                    console.error('Fallback navigation failed - target not found:', href);
+                }
+            }
+        }
+    });
+}
+
+function setupBackToTop() {
+    const btn = document.getElementById('backToTopBtn');
+    if (!btn) return;
+
+    const toggle = () => {
+        if (window.scrollY > 350) {
+            btn.style.display = 'inline-flex';
+        } else {
+            btn.style.display = 'none';
+        }
+    };
+
+    window.addEventListener('scroll', toggle);
+    toggle();
+
+    btn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+}
+
+function setupActiveNavState() {
+    const sections = ['home', 'predict', 'about'].map(id => document.getElementById(id)).filter(Boolean);
+    const links = Array.from(document.querySelectorAll('.nav-link[href^="#"]'));
+    if (!sections.length || !links.length) return;
+
+    const setActive = (id) => {
+        links.forEach(link => {
+            const href = link.getAttribute('href') || '';
+            link.classList.toggle('active-nav', href === `#${id}`);
+        });
+    };
+
+    const onScroll = () => {
+        let current = sections[0].id;
+        for (const sec of sections) {
+            if (window.scrollY + 140 >= sec.offsetTop) {
+                current = sec.id;
+            }
+        }
+        setActive(current);
+    };
+
+    window.addEventListener('scroll', onScroll);
+    onScroll();
+}
+
+function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+}
+
+function highlight(e) {
+    document.getElementById('uploadArea').classList.add('dragover');
+}
+
+function unhighlight(e) {
+    document.getElementById('uploadArea').classList.remove('dragover');
+}
+
+function handleDrop(e) {
+    const dt = e.dataTransfer;
+    const files = dt.files;
+
+    if (files.length > 0) {
+        const file = files[0];
+
+        // Try to mirror dropped file into hidden input when browser allows it
+        const imageInput = document.getElementById('imageInput');
+        if (imageInput) {
+            try {
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                imageInput.files = dataTransfer.files;
+            } catch (_err) {
+                // Some browsers block programmatic assignment to input.files
+            }
+        }
+
+        handleFile(file);
+        return;
+    }
+
+    // Fallback for some browsers: read first file from DataTransfer items
+    if (dt.items && dt.items.length > 0) {
+        for (let i = 0; i < dt.items.length; i++) {
+            const item = dt.items[i];
+            if (item.kind === 'file') {
+                const file = item.getAsFile();
+                if (file) {
+                    handleFile(file);
+                    return;
+                }
+            }
+        }
+    }
+}
+
+function handleImageSelect(event) {
+    const file = event.target.files[0];
+    if (file) {
+        handleFile(file);
+    }
+}
+
+function handleFile(file) {
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+        showAlert('Please select a valid image file.', 'danger');
+        return;
+    }
+
+    // Validate file size (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+        showAlert('Image size should be less than 10MB.', 'warning');
+        return;
+    }
+
+    selectedImageFile = file;
+    selectedImageName = file.name || 'uploaded-image.jpg';
+    updateSelectedFileLabel(selectedImageName);
+    updatePredictReadiness(true, 'Image ready for analysis');
+
+    // Display image preview
+    displayImagePreview(file);
+}
+
+function updateSelectedFileLabel(fileName) {
+    const fileLabel = document.getElementById('selectedFileLabel');
+    if (!fileLabel) return;
+    if (!fileName) {
+        fileLabel.classList.add('d-none');
+        fileLabel.innerHTML = '';
+        return;
+    }
+    fileLabel.innerHTML = `<i class="fas fa-file-image"></i><span>${escapeHtml(fileName)}</span>`;
+    fileLabel.classList.remove('d-none');
+}
+
+function displayImagePreview(file) {
+    const reader = new FileReader();
+
+    reader.onload = function (e) {
+        const previewImg = document.getElementById('previewImg');
+        const imagePreview = document.getElementById('imagePreview');
+        const uploadArea = document.getElementById('uploadArea');
+        const cardBody = document.querySelector('.card-body');
+
+        // CRITICAL: Reset all opacity styles first to ensure full brightness
+        imagePreview.style.opacity = '1';
+        imagePreview.style.transform = '';
+        if (cardBody) {
+            cardBody.style.opacity = '1';
+            cardBody.style.transform = '';
+        }
+
+        // Add loading animation
+        previewImg.style.opacity = '0';
+        previewImg.style.transform = 'scale(0.8)';
+
+        previewImg.src = e.target.result;
+        previewImg.dataset.fileName = selectedImageName;
+        imagePreview.classList.remove('d-none');
+        uploadArea.classList.add('d-none');
+
+        // Smooth image reveal
+        if (previewRevealTimer !== null) clearTimeout(previewRevealTimer);
+        previewRevealTimer = setTimeout(() => {
+            previewRevealTimer = null;
+            previewImg.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+            previewImg.style.opacity = '1';
+            previewImg.style.transform = 'scale(1)';
+        }, 100);
+
+        // Add fade-in animation
+        imagePreview.classList.add('fade-in');
+
+        // Add subtle hover effect
+        previewImg.onmouseenter = function () {
+            this.style.transform = 'scale(1.05) rotate(1deg)';
+        };
+
+        previewImg.onmouseleave = function () {
+            this.style.transform = 'scale(1) rotate(0deg)';
+        };
+    };
+
+    reader.readAsDataURL(file);
+}
+
+function resetUpload() {
+    clearPendingUiTimers();
+    stopSpeechSummary();
+    const imagePreview = document.getElementById('imagePreview');
+    const uploadArea = document.getElementById('uploadArea');
+    const results = document.getElementById('results');
+    const loading = document.getElementById('loading');
+    const imageInput = document.getElementById('imageInput');
+    const previewImg = document.getElementById('previewImg');
+    const cardBody = document.querySelector('.card-body');
+    const predictSection = document.getElementById('predict');
+
+    // CRITICAL: Reset ALL opacity styles that could dim the page
+    imagePreview.style.opacity = '';
+    imagePreview.style.transform = '';
+    imagePreview.style.transition = '';
+    previewImg.style.opacity = '';
+    previewImg.style.transform = '';
+    previewImg.style.transition = '';
+    if (cardBody) {
+        cardBody.style.opacity = '';
+        cardBody.style.transform = '';
+    }
+
+    // Reset all elements
+    imagePreview.classList.add('d-none');
+    uploadArea.classList.remove('d-none');
+    results.classList.add('d-none');
+    loading.classList.add('d-none');
+    document.body.classList.remove('results-active');
+
+    // Clear file input
+    if (imageInput) imageInput.value = '';
+    selectedImageFile = null;
+    selectedImageName = 'uploaded-image.jpg';
+    lastAnalyzedImageSrc = '';
+    lastAnalyzedImageName = '';
+    updateSelectedFileLabel('');
+    setPredictBusy(false);
+    updatePredictReadiness(false, 'Upload a leaf image to start analysis');
+
+    // Reset image preview
+    previewImg.src = '';
+
+    // Remove fade-in class
+    imagePreview.classList.remove('fade-in');
+
+    // Make sure either upload area or webcam area is visible based on active tab
+    const btnModeCamera = document.getElementById('btnModeCamera');
+    const webcamArea = document.getElementById('webcamArea');
+    if(btnModeCamera && btnModeCamera.classList.contains('btn-success')) {
+        uploadArea.classList.add('d-none');
+        webcamArea.classList.remove('d-none');
+    }
+
+    // Reset plant type input
+    const plantType = document.getElementById('plantType');
+    const knowPlantName = document.getElementById('knowPlantName');
+    const plantNameInput = document.getElementById('plantNameInput');
+    if (plantType) {
+        plantType.value = '';
+        plantType.style.opacity = '';
+        plantType.style.transform = '';
+    }
+    // Keep plant choice for faster repeated uploads
+    if (plantNameInput) {
+        plantNameInput.style.opacity = '';
+        plantNameInput.style.transform = '';
+    }
+
+    // Hide plant suggestions
+    const plantSuggestions = document.getElementById('plantSuggestions');
+    if (plantSuggestions) {
+        plantSuggestions.classList.add('d-none');
+        plantSuggestions.style.opacity = '';
+        plantSuggestions.style.transform = '';
+    }
+
+    // Reset loading styles
+    loading.style.opacity = '';
+    loading.style.transform = '';
+    loading.style.transition = '';
+
+    // Reset results styles
+    results.style.opacity = '';
+    results.style.transform = '';
+    results.style.transition = '';
+
+    if (predictSection) {
+        setTimeout(() => {
+            predictSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+    }
+}
+
+async function handlePrediction() {
+    const imageInput = document.getElementById('imageInput');
+    let file = (imageInput && imageInput.files && imageInput.files[0]) ? imageInput.files[0] : selectedImageFile;
+    const knowPlantName = document.getElementById('knowPlantName');
+    const plantType = document.getElementById('plantType');
+
+    // Final fallback: if a preview exists, reconstruct a File from preview data URL
+    if (!file) {
+        const previewImg = document.getElementById('previewImg');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewVisible = imagePreview && !imagePreview.classList.contains('d-none');
+        if (previewVisible && previewImg && previewImg.src && previewImg.src.startsWith('data:image/')) {
+            try {
+                const response = await fetch(previewImg.src);
+                const blob = await response.blob();
+                const filename = previewImg.dataset.fileName || selectedImageName || 'uploaded-image.jpg';
+                file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+                selectedImageFile = file;
+            } catch (_err) {
+                // keep file as null; normal warning below will show
+            }
+        }
+    }
+
+    if (!file) {
+        showAlert('Please select an image first.', 'warning');
+        return;
+    }
+
+    const previewImg = document.getElementById('previewImg');
+    if (previewImg && previewImg.src) {
+        lastAnalyzedImageSrc = previewImg.src;
+        lastAnalyzedImageName = previewImg.dataset.fileName || selectedImageName || 'leaf-image.jpg';
+    }
+
+    setPredictBusy(true);
+    // Show loading state
+    showLoading();
+
+    try {
+        const formData = new FormData();
+        formData.append('image', file);
+
+        // Add plant type only if user provided it
+        if (knowPlantName.checked && plantType.value.trim()) {
+            formData.append('plant_type', plantType.value.trim());
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 45000);
+
+        const response = await fetch('/predict', {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        let result = {};
+        try {
+            result = await response.json();
+        } catch (_jsonErr) {
+            result = { error: 'Server returned an invalid response.' };
+        }
+
+        if (response.ok) {
+            displayResults(result);
+        } else if (result && result.code === 'NON_LEAF_IMAGE') {
+            displayInvalidImageCard(result);
+        } else {
+            restorePreviewAfterError();
+            showAlert(result.error || 'Prediction failed. Please try again.', 'danger');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        restorePreviewAfterError();
+        if (error && error.name === 'AbortError') {
+            showAlert('Prediction took too long. Please try a smaller/clearer image or try again.', 'warning');
+        } else {
+            showAlert('Network error. Please check your connection and try again.', 'danger');
+        }
+    } finally {
+        hideLoading();
+        setPredictBusy(false);
+    }
+}
+
+function showLoading() {
+    clearPendingUiTimers();
+    const loading = document.getElementById('loading');
+    const imagePreview = document.getElementById('imagePreview');
+    const results = document.getElementById('results');
+    const cardBody = document.querySelector('.card-body');
+    const loadingSkeleton = document.getElementById('loadingSkeleton');
+
+    // Ensure card body stays at full opacity (don't dim it)
+    if (cardBody) {
+        cardBody.style.opacity = '1';
+    }
+
+    // Hide results first
+    results.classList.add('d-none');
+    results.style.opacity = '';
+    results.style.transform = '';
+
+    // Smooth transition out - hide preview without dimming the page
+    imagePreview.style.transition = 'all 0.3s ease';
+    imagePreview.style.opacity = '0';
+    imagePreview.style.transform = 'scale(0.98)';
+
+    loadingShowTimer = setTimeout(() => {
+        loadingShowTimer = null;
+        imagePreview.classList.add('d-none');
+        // Clear opacity after hiding to prevent it affecting other elements
+        imagePreview.style.opacity = '';
+        imagePreview.style.transform = '';
+
+        loading.classList.remove('d-none');
+        if (loadingSkeleton) loadingSkeleton.classList.remove('d-none');
+
+        // Add loading animation
+        loading.style.opacity = '0';
+        loading.style.transform = 'translateY(20px)';
+
+        loadingRevealTimer = setTimeout(() => {
+            loadingRevealTimer = null;
+            loading.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+            loading.style.opacity = '1';
+            loading.style.transform = 'translateY(0)';
+        }, 100);
+    }, 200);
+}
+
+function hideLoading() {
+    if (loadingShowTimer !== null) {
+        clearTimeout(loadingShowTimer);
+        loadingShowTimer = null;
+    }
+    if (loadingRevealTimer !== null) {
+        clearTimeout(loadingRevealTimer);
+        loadingRevealTimer = null;
+    }
+    const loading = document.getElementById('loading');
+    const loadingSkeleton = document.getElementById('loadingSkeleton');
+    loading.classList.add('d-none');
+    loading.style.opacity = '';
+    loading.style.transform = '';
+    if (loadingSkeleton) loadingSkeleton.classList.add('d-none');
+}
+
+function displayResults(result) {
+    clearPendingUiTimers();
+    const resultsDiv = document.getElementById('results');
+    const predictionResult = document.getElementById('predictionResult');
+    const loading = document.getElementById('loading');
+    const imagePreview = document.getElementById('imagePreview');
+    const cardBody = document.querySelector('.card-body');
+
+    // Ensure card body is at full opacity
+    if (cardBody) {
+        cardBody.style.opacity = '1';
+        cardBody.style.transform = '';
+    }
+    if (imagePreview) {
+        imagePreview.classList.add('d-none');
+        imagePreview.style.opacity = '';
+        imagePreview.style.transform = '';
+    }
+
+    // Smooth transition from loading
+    loading.style.transition = 'all 0.4s ease';
+    loading.style.opacity = '0';
+    loading.style.transform = 'translateY(-20px)';
+
+    resultsShowTimer = setTimeout(() => {
+        resultsShowTimer = null;
+        loading.classList.add('d-none');
+        loading.style.opacity = '';
+        loading.style.transform = '';
+
+        // Create results HTML
+        const resultsHTML = createResultsHTML(result);
+        predictionResult.innerHTML = resultsHTML;
+        document.body.classList.add('results-active');
+
+        // If the response didn't include enriched fields, fetch full details and re-render.
+        try {
+            const needsEnrichment = !result.disease_info
+                || !result.disease_info.spread
+                || !Array.isArray(result.disease_info.favorable_conditions)
+                || !Array.isArray(result.disease_info.quick_actions)
+                || !result.disease_info.problem_type
+                || !result.disease_info.severity;
+
+            if (needsEnrichment && result.prediction) {
+                fetch(`/api/disease/${encodeURIComponent(result.prediction)}`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then(data => {
+                        if (data && !data.error) {
+                            const patched = { ...result, disease_info: data };
+                            predictionResult.innerHTML = createResultsHTML(patched);
+                            revealProgressiveSections(predictionResult);
+                        }
+                    })
+                    .catch(() => { /* ignore */ });
+            }
+        } catch (_e) {
+            // ignore
+        }
+
+        // Show results with animation
+        resultsDiv.classList.remove('d-none');
+        resultsDiv.style.opacity = '0';
+        resultsDiv.style.transform = 'translateY(30px) scale(0.95)';
+
+        resultsRevealTimer = setTimeout(() => {
+            resultsRevealTimer = null;
+            resultsDiv.style.transition = 'all 0.8s cubic-bezier(0.4, 0, 0.2, 1)';
+            resultsDiv.style.opacity = '1';
+            resultsDiv.style.transform = 'translateY(0) scale(1)';
+            resultsDiv.classList.add('fade-in');
+            revealProgressiveSections(predictionResult);
+        }, 100);
+
+        // Animate confidence bar
+        setTimeout(() => {
+            const confidenceFill = document.querySelector('.confidence-fill');
+            if (confidenceFill) {
+                const confidence = result.confidence || 0;
+                confidenceFill.style.width = `${confidence * 100}%`;
+            }
+        }, 600);
+
+        // Scroll to results smoothly and move focus to results heading for screen readers
+        setTimeout(() => {
+            resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const resultsHeading = document.getElementById('resultsHeading');
+            if (resultsHeading) {
+                resultsHeading.focus({ preventScroll: true });
+            }
+        }, 300);
+
+    }, 200);
+}
+
+function displayInvalidImageCard(result) {
+    clearPendingUiTimers();
+    const resultsDiv = document.getElementById('results');
+    const predictionResult = document.getElementById('predictionResult');
+    const loading = document.getElementById('loading');
+    const imagePreview = document.getElementById('imagePreview');
+
+    loading.classList.add('d-none');
+    loading.style.opacity = '';
+    loading.style.transform = '';
+    if (imagePreview) {
+        imagePreview.classList.add('d-none');
+        imagePreview.style.opacity = '';
+        imagePreview.style.transform = '';
+    }
+    document.body.classList.add('results-active');
+
+    const debugBits = [];
+    if (typeof result.leaf_score === 'number') debugBits.push(`Leaf score: ${result.leaf_score}`);
+    if (typeof result.green_ratio === 'number') debugBits.push(`Green coverage: ${(result.green_ratio * 100).toFixed(1)}%`);
+    if (typeof result.face_count === 'number') debugBits.push(`Faces: ${result.face_count}`);
+
+    predictionResult.innerHTML = `
+        <div class="invalid-image-card progressive-section is-visible">
+            <h5 class="invalid-image-title">
+                <i class="fas fa-image me-2"></i>Image is not a clear leaf
+            </h5>
+            <p class="mb-2">${escapeHtml(result.error || 'Please upload a clear leaf image for disease analysis.')}</p>
+            ${debugBits.length ? `<p class="invalid-image-metrics">${escapeHtml(debugBits.join(' | '))}</p>` : ''}
+            <div class="invalid-image-guide mt-3">
+                <div class="fw-bold mb-1">Use this quality checklist:</div>
+                <ul class="mb-0">
+                    <li>Take a close photo of one leaf that fills most of the frame.</li>
+                    <li>Use bright light; avoid blur, glare, or shadows.</li>
+                    <li>Avoid people, posters, text, and cluttered backgrounds.</li>
+                    <li>Upload 2-3 angles if symptoms are unclear.</li>
+                </ul>
+            </div>
+            <div class="text-center mt-3">
+                <button class="btn btn-success" onclick="resetUpload()">
+                    <i class="fas fa-plus me-2"></i>Analyze Another Image
+                </button>
+            </div>
+        </div>
+    `;
+
+    resultsDiv.classList.remove('d-none');
+    resultsDiv.style.opacity = '1';
+    resultsDiv.style.transform = 'none';
+    resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const resultsHeading = document.getElementById('resultsHeading');
+    if (resultsHeading) {
+        resultsHeading.focus({ preventScroll: true });
+    }
+}
+
+function createResultsHTML(result) {
+    const {
+        prediction,
+        confidence,
+        is_healthy,
+        disease_info,
+        image_quality,
+        leaf_health_summary,
+        plant_validation,
+        plant_type_warning,
+        suggested_plant_type,
+        original_plant_type,
+        image_saved,
+        top3_predictions,
+        top3_disease_info,
+        differential_note,
+        tta_applied,
+        ai_help,
+        ai_unknown_diagnosis,
+        cnn_prediction,
+        cnn_confidence,
+        is_uncertain
+    } = result;
+
+    // Format prediction name
+    const safePrediction = String(prediction || 'Unknown');
+    const predictionName = escapeHtml(safePrediction.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()));
+
+    // Calculate confidence percentage
+    const confidencePercent = Math.round((confidence || 0) * 100);
+    const confidenceTier = confidencePercent >= 80 ? 'high' : (confidencePercent >= 55 ? 'medium' : 'low');
+    const confidenceBadgeClass = confidenceTier === 'high' ? 'good' : 'warn';
+    const confidenceLabel = confidenceTier === 'high' ? 'High confidence' : (confidenceTier === 'medium' ? 'Medium confidence' : 'Low / review');
+    const confidenceMeaning = confidenceTier === 'high'
+        ? 'Prediction is likely reliable. Still verify severe cases in field.'
+        : confidenceTier === 'medium'
+            ? 'Useful signal, but cross-check symptoms and upload one more photo.'
+            : 'Model is uncertain. Treat this as review-needed before action.';
+    const inferenceMethod = result.method ? String(result.method).replace(/_/g, ' ') : 'model inference';
+    const qualityIssues = Array.isArray(image_quality?.issues) ? image_quality.issues : [];
+    const qualityLabel = qualityIssues.length === 0 ? 'Good image quality' : (qualityIssues.length <= 2 ? 'Fair image quality' : 'Poor image quality');
+    const uncertainMode = Boolean(is_uncertain) || String(prediction || '').toLowerCase().startsWith('unknown');
+
+    // Prepare top-3 predictions with bars and causal type
+    let top3HTML = '';
+    const top3Source = Array.isArray(top3_disease_info) && top3_disease_info.length > 0
+        ? top3_disease_info
+        : (Array.isArray(top3_predictions) ? top3_predictions : []);
+    if (top3Source.length > 0) {
+        top3HTML = `
+            <div class="mt-3">
+                <h4 class="h6">Top-3 Differential Candidates</h4>
+                <div class="top3-list" role="list" aria-label="Top 3 predicted diseases">
+                    ${top3Source.map((p, idx) => {
+            const rawName = (p.disease_info && p.disease_info.name)
+                ? p.disease_info.name
+                : (p.class || '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+            const pType = (p.disease_info && p.disease_info.problem_type) ? p.disease_info.problem_type : '';
+            const pct = Math.round((p.confidence || 0) * 100);
+            return `
+                <div class="top3-row" role="listitem">
+                    <div class="top3-row-header">
+                        <span><strong>${idx + 1}.</strong> ${escapeHtml(rawName)}${pType ? ` <small class="text-body-secondary">(${escapeHtml(pType)})</small>` : ''}</span>
+                        <span>${pct}%</span>
+                    </div>
+                    <div class="top3-bar" aria-hidden="true">
+                        <div class="top3-bar-fill" style="width: ${pct}%"></div>
+                    </div>
+                </div>
+            `;
+        }).join('')}
+                </div>
+                ${differential_note ? `
+                    <div class="differential-box" role="note">
+                        <strong><i class="fas fa-balance-scale me-1" aria-hidden="true"></i>Look-alike comparison:</strong>
+                        ${escapeHtml(differential_note.message)}
+                        ${differential_note.clue ? `<div class="mt-1">${escapeHtml(differential_note.clue)}</div>` : ''}
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }
+
+    // Uncertainty notice
+    const uncertaintyHTML = is_uncertain
+        ? `<p class="text-warning small mb-2"><strong>Note:</strong> Model is uncertain. This may be unknown/out-of-distribution.</p>`
+        : '';
+
+    // Determine status class
+    const statusClass = is_healthy ? 'status-healthy' : 'status-diseased';
+    const statusText = is_healthy ? 'Healthy' : 'Diseased';
+
+    // Create plant validation warnings
+    let plantValidationHTML = '';
+    if (plant_validation) {
+        const validationClass = plant_validation.is_correct ? 'alert-success' : 'alert-warning';
+        plantValidationHTML = `
+            <div class="alert ${validationClass} alert-dismissible fade show mb-3">
+                <i class="fas fa-${plant_validation.is_correct ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
+                <strong>Plant Type Validation:</strong> ${escapeHtml(plant_validation.message)}
+                ${plant_validation.suggested_plant ? `<br><small>Suggested: <strong>${escapeHtml(plant_validation.suggested_plant)}</strong></small>` : ''}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+    }
+
+    if (plant_type_warning) {
+        plantValidationHTML += `
+            <div class="alert alert-warning alert-dismissible fade show mb-3">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <strong>Plant Type Warning:</strong> ${escapeHtml(plant_type_warning)}
+                ${suggested_plant_type ? `<br><small>Suggested plant type: <strong>${escapeHtml(suggested_plant_type)}</strong></small>` : ''}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+    }
+
+    // Get disease information with fallback
+    const diseaseData = disease_info || {
+        name: predictionName,
+        description: 'Disease information not available.',
+        symptoms: ['Symptoms information not available'],
+        treatment: ['Treatment information not available'],
+        prevention: ['Prevention information not available']
+    };
+
+    const toListHTML = (items, emptyText = 'Not available') => {
+        if (!Array.isArray(items) || items.length === 0) {
+            return `<li class="text-muted">${escapeHtml(emptyText)}</li>`;
+        }
+        return items.map(i => `<li>${escapeHtml(i)}</li>`).join('');
+    };
+
+    const collapsibleListHTML = (items, itemClass, listId, initial = 4) => {
+        if (!Array.isArray(items) || items.length === 0) {
+            return `<div class="${itemClass} text-muted">Not available</div>`;
+        }
+        const safeInitial = Math.max(1, initial);
+        const visible = items.slice(0, safeInitial);
+        const hidden = items.slice(safeInitial);
+        return `
+            ${visible.map(item => `<div class="${itemClass}">${escapeHtml(item)}</div>`).join('')}
+            ${hidden.length > 0 ? `
+                <div class="collapse" id="${listId}">
+                    ${hidden.map(item => `<div class="${itemClass}">${escapeHtml(item)}</div>`).join('')}
+                </div>
+                <button class="btn btn-sm btn-link px-0 show-more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#${listId}" aria-expanded="false" aria-controls="${listId}">
+                    Show more
+                </button>
+            ` : ''}
+        `;
+    };
+
+    const extraDetailsHTML = `
+        <div class="accordion mt-4 details-accordion" id="detailsAccordion">
+            <div class="accordion-item details-accordion-item">
+                <h2 class="accordion-header" id="headingMoreDetails">
+                    <button class="accordion-button collapsed details-accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMoreDetails" aria-expanded="false" aria-controls="collapseMoreDetails">
+                        <span class="details-accordion-icon">
+                            <i class="fas fa-notes-medical"></i>
+                        </span>
+                        <span class="ms-2">More details</span>
+                        <span class="details-accordion-subtitle ms-2">(cause • spread • severity)</span>
+                    </button>
+                </h2>
+                <div id="collapseMoreDetails" class="accordion-collapse collapse" aria-labelledby="headingMoreDetails" data-bs-parent="#detailsAccordion">
+                    <div class="accordion-body details-accordion-body">
+                        <div class="row g-3">
+                            <div class="col-lg-4">
+                                <div class="details-summary-card">
+                                    <div class="details-summary-title">Quick summary</div>
+                                    <div class="details-pills">
+                                        <div class="details-pill">
+                                            <div class="details-pill-label">Crop</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.crop_type || 'Unknown')}</div>
+                                        </div>
+                                        <div class="details-pill">
+                                            <div class="details-pill-label">Causal agent</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.causal_agent || diseaseData.problem_type || 'Unknown')}</div>
+                                        </div>
+                                        <div class="details-pill">
+                                            <div class="details-pill-label">Problem type</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.problem_type || 'Unknown')}</div>
+                                        </div>
+                                        <div class="details-pill">
+                                            <div class="details-pill-label">Severity</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.severity || 'Unknown')}</div>
+                                        </div>
+                                        <div class="details-pill">
+                                            <div class="details-pill-label">Action urgency</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.urgency || 'Moderate')}</div>
+                                        </div>
+                                        <div class="details-pill">
+                                            <div class="details-pill-label">Affected parts</div>
+                                            <div class="details-pill-value">${escapeHtml(Array.isArray(diseaseData.affected_parts) ? diseaseData.affected_parts.join(', ') : 'Leaves')}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-8">
+                                <div class="details-section mb-3">
+                                    <div class="details-section-title"><i class="fas fa-search me-2" aria-hidden="true"></i>Key visual diagnostic clues</div>
+                                    <p class="details-section-text">${escapeHtml(diseaseData.differential_clues || 'Compare leaf spots, margins, and underside growth.')}</p>
+                                </div>
+
+                                <div class="details-section mb-3">
+                                    <div class="details-section-title"><i class="fas fa-share-alt me-2" aria-hidden="true"></i>How it can spread</div>
+                                    <p class="details-section-text">${escapeHtml(diseaseData.spread || 'Not available.')}</p>
+                                </div>
+
+                                <div class="details-section">
+                                    <div class="details-section-title"><i class="fas fa-cloud-sun-rain me-2" aria-hidden="true"></i>Favorable conditions</div>
+                                    <ul class="details-list">
+                                        ${toListHTML(diseaseData.favorable_conditions)}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="details-section">
+                                    <div class="details-section-title"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Cultural &amp; organic steps</div>
+                                    <ul class="details-list">
+                                        ${toListHTML(diseaseData.organic_management || diseaseData.quick_actions)}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="details-section">
+                                    <div class="details-section-title"><i class="fas fa-flask me-2" aria-hidden="true"></i>Targeted control</div>
+                                    <ul class="details-list">
+                                        ${toListHTML(diseaseData.targeted_control || diseaseData.treatment)}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="details-section">
+                                    <div class="details-section-title"><i class="fas fa-bolt me-2" aria-hidden="true"></i>Quick actions (what to do now)</div>
+                                    <ul class="details-list">
+                                        ${toListHTML(diseaseData.quick_actions)}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="details-section">
+                                    <div class="details-section-title"><i class="fas fa-user-md me-2" aria-hidden="true"></i>When to seek expert help</div>
+                                    <ul class="details-list">
+                                        ${toListHTML(diseaseData.when_to_seek_help)}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="details-section details-section-danger">
+                                    <div class="details-section-title"><i class="fas fa-ban me-2" aria-hidden="true"></i>Do not</div>
+                                    <ul class="details-list">
+                                        ${toListHTML(diseaseData.do_not)}
+                                    </ul>
+                                    ${diseaseData.note ? `<div class="details-note"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>${escapeHtml(diseaseData.note)}</div>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    let qualityHTML = '';
+    if (image_quality && image_quality.metrics) {
+        const issues = Array.isArray(image_quality.issues) ? image_quality.issues : [];
+        if (issues.length > 0) {
+            qualityHTML = `
+                <div class="alert alert-warning mt-2 mb-2">
+                    <strong>Image quality warning:</strong> ${issues.join(', ')}.
+                    Better lighting/focus can improve accuracy.
+                </div>
+            `;
+        }
+    }
+
+    const feedbackBar = `
+        <div class="text-center mt-3" id="feedbackBar">
+            <span class="me-2">Was this prediction correct?</span>
+            <button type="button" class="btn btn-sm btn-outline-success me-2 feedback-btn" data-correct="true" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
+                <i class="fas fa-thumbs-up me-1"></i>Yes
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger feedback-btn" data-correct="false" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
+                <i class="fas fa-thumbs-down me-1"></i>No
+            </button>
+        </div>
+    `;
+
+    const telemetryHTML = leaf_health_summary ? `
+        <div class="mt-3">
+            <h4 class="h6">Visual Leaf &amp; Image Telemetry</h4>
+            <div class="telemetry-grid">
+                <div class="telemetry-card">
+                    <div class="telemetry-label">Green Foliage</div>
+                    <div class="telemetry-value">${escapeHtml(leaf_health_summary.green_foliage_percent)}%</div>
+                </div>
+                <div class="telemetry-card">
+                    <div class="telemetry-label">Visual Stress</div>
+                    <div class="telemetry-value">${escapeHtml(leaf_health_summary.stress_signal)}</div>
+                </div>
+                <div class="telemetry-card">
+                    <div class="telemetry-label">Sharpness</div>
+                    <div class="telemetry-value">${escapeHtml(leaf_health_summary.sharpness)}</div>
+                </div>
+                <div class="telemetry-card">
+                    <div class="telemetry-label">Lighting</div>
+                    <div class="telemetry-value">${escapeHtml(leaf_health_summary.lighting)} (${escapeHtml(leaf_health_summary.resolution)})</div>
+                </div>
+            </div>
+        </div>
+    ` : '';
+
+    const aiHelpHTML = (uncertainMode && (ai_help || ai_unknown_diagnosis)) ? `
+        <div class="progressive-section ai-help-panel" role="region" aria-label="Uncertainty guidance">
+            <h4 class="h6 fw-bold mb-2"><i class="fas fa-compass me-2" aria-hidden="true"></i>Recommended Follow-Up Steps</h4>
+            ${ai_unknown_diagnosis && Array.isArray(ai_unknown_diagnosis.suspected_stress_pattern) ? `
+                <p class="small mb-2"><strong>Observed visual pattern:</strong> ${escapeHtml(ai_unknown_diagnosis.suspected_stress_pattern.join(', ').replace(/_/g, ' '))}</p>
+            ` : ''}
+            ${ai_help && Array.isArray(ai_help.quality_advice) && ai_help.quality_advice.length ? `
+                <ul class="mb-2">${ai_help.quality_advice.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
+            ` : ''}
+            ${ai_help && Array.isArray(ai_help.follow_up_steps) ? `
+                <ul class="mb-0">${ai_help.follow_up_steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>
+            ` : ''}
+        </div>
+    ` : '';
+
+    const speechSummary = [
+        `Diagnosis: ${safePrediction.replace(/_/g, ' ')}.`,
+        `Status: ${statusText}. Confidence: ${confidencePercent} percent.`,
+        diseaseData.causal_agent ? `Causal agent: ${diseaseData.causal_agent}.` : '',
+        diseaseData.urgency ? `Urgency: ${diseaseData.urgency}.` : '',
+        diseaseData.description || '',
+        Array.isArray(diseaseData.quick_actions) && diseaseData.quick_actions.length
+            ? `Quick action: ${diseaseData.quick_actions[0]}`
+            : ''
+    ].filter(Boolean).join(' ');
+
+    const overviewHTML = `
+        ${plantValidationHTML}
+        ${qualityHTML}
+        <div class="row">
+            <div class="col-lg-5 mb-3 mb-lg-0">
+                <h4 class="h6 mb-3">Uploaded Image:</h4>
+                <div class="uploaded-image-panel">
+                    ${lastAnalyzedImageSrc ? `
+                        <img src="${lastAnalyzedImageSrc}" alt="Uploaded crop leaf: ${escapeHtml(lastAnalyzedImageName || 'leaf image')}" class="uploaded-analysis-image">
+                        <div class="uploaded-image-meta">
+                            <i class="fas fa-image me-1" aria-hidden="true"></i>${escapeHtml(lastAnalyzedImageName || 'Uploaded leaf image')}
+                        </div>
+                    ` : `
+                        <div class="uploaded-image-placeholder">
+                            <i class="fas fa-image fa-2x mb-2" aria-hidden="true"></i>
+                            <div>No image preview available</div>
+                        </div>
+                    `}
+                </div>
+                ${telemetryHTML}
+            </div>
+            <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <h4 class="h6 mb-0">Prediction Summary:</h4>
+                    <button type="button" id="readAloudBtn" class="btn btn-sm btn-outline-primary read-aloud-btn" data-speaking="false" data-summary="${escapeHtml(speechSummary)}" aria-pressed="false">
+                        <i class="fas fa-volume-up me-1" aria-hidden="true"></i>Read Aloud
+                    </button>
+                </div>
+                <div class="disease-info">
+                    <div class="result-badges">
+                        <span class="result-badge ${confidenceBadgeClass}">${confidenceLabel}</span>
+                        <span class="result-badge">Method: ${escapeHtml(inferenceMethod)}</span>
+                        ${tta_applied ? '<span class="result-badge good">Multi-view TTA</span>' : ''}
+                        ${diseaseData.urgency ? `<span class="result-badge">Urgency: ${escapeHtml(diseaseData.urgency)}</span>` : ''}
+                    </div>
+                    <h4 class="h5 ${statusClass}">${predictionName}</h4>
+                    ${diseaseData.causal_agent ? `<p class="mb-1 small"><strong>Causal Agent:</strong> ${escapeHtml(diseaseData.causal_agent)}</p>` : ''}
+                    <p class="mb-2"><strong>Status:</strong> <span class="${statusClass}">${statusText}</span> &bull; <strong>Severity:</strong> ${escapeHtml(diseaseData.severity || 'Unknown')}</p>
+                    <p class="mb-2"><strong>Confidence:</strong> ${confidencePercent}%</p>
+                    ${uncertaintyHTML}
+                    <div class="confidence-bar" role="progressbar" aria-label="Prediction confidence" aria-valuenow="${confidencePercent}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="confidence-fill" style="width: ${confidencePercent}%"></div>
+                    </div>
+                    ${top3HTML}
+                </div>
+                <h4 class="h6 mt-3 mb-2">Description:</h4>
+                <p class="text-body-secondary">${escapeHtml(diseaseData.description)}</p>
+            </div>
+        </div>
+    `;
+
+    const quickAction = Array.isArray(diseaseData.quick_actions) && diseaseData.quick_actions.length > 0
+        ? diseaseData.quick_actions[0]
+        : 'Start with a clear close-up and confirm symptoms before treatment.';
+
+    const careGuideHTML = `
+        <div class="mt-1 care-guide-shell" id="careSection">
+            <div class="quick-action-strip">
+                <strong><i class="fas fa-bolt me-1"></i>Quick action first:</strong> ${escapeHtml(quickAction)}
+            </div>
+            <ul class="nav nav-pills mb-3 sticky-result-tabs care-tabs" id="careTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="symptoms-tab" data-bs-toggle="tab" data-bs-target="#symptoms-pane" type="button" role="tab" aria-controls="symptoms-pane" aria-selected="true">
+                        <i class="fas fa-triangle-exclamation me-1"></i>Symptoms
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="treatment-tab" data-bs-toggle="tab" data-bs-target="#treatment-pane" type="button" role="tab" aria-controls="treatment-pane" aria-selected="false">
+                        <i class="fas fa-syringe me-1"></i>Treatment
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="prevention-tab" data-bs-toggle="tab" data-bs-target="#prevention-pane" type="button" role="tab" aria-controls="prevention-pane" aria-selected="false">
+                        <i class="fas fa-shield-virus me-1"></i>Prevention
+                    </button>
+                </li>
+            </ul>
+            <div class="tab-content care-tab-content">
+                <div class="tab-pane fade show active" id="symptoms-pane" role="tabpanel" aria-labelledby="symptoms-tab" tabindex="0">
+                    <div class="symptoms-list">
+                        ${collapsibleListHTML(diseaseData.symptoms, 'symptom-item', 'symptomsMore', 4)}
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="treatment-pane" role="tabpanel" aria-labelledby="treatment-tab" tabindex="0">
+                    <div class="treatment-list">
+                        ${collapsibleListHTML(diseaseData.treatment, 'treatment-item', 'treatmentMore', 4)}
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="prevention-pane" role="tabpanel" aria-labelledby="prevention-tab" tabindex="0">
+                    <div class="prevention-list">
+                        ${collapsibleListHTML(diseaseData.prevention, 'prevention-item', 'preventionMore', 4)}
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const nextStepsHTML = `
+        ${image_saved && image_saved.saved ? `
+            <div class="alert ${image_saved.is_duplicate ? 'alert-info' : 'alert-success'} alert-dismissible fade show mt-3">
+                <i class="fas fa-${image_saved.is_duplicate ? 'sync-alt' : 'check-circle'} me-2"></i>
+                <strong>${image_saved.is_duplicate ? 'Duplicate Image Replaced!' : 'Image Saved!'}</strong> 
+                ${image_saved.is_duplicate
+                ? 'A similar image was found and replaced in the database.'
+                : 'Your image has been added to the database to improve future predictions.'}
+                ${image_saved.feature_db_updated ? '<br><small>Feature database updated for similarity matching.</small>' : ''}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        ` : image_saved && image_saved.is_duplicate && !image_saved.saved ? `
+            <div class="alert alert-warning alert-dismissible fade show mt-3">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <strong>Duplicate Image Detected</strong> A similar image already exists in the database.
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        ` : ''}
+
+        ${feedbackBar}
+        
+        <div class="text-center mt-4">
+            <button class="btn btn-outline-success" onclick="resetUpload()">
+                <i class="fas fa-plus me-2"></i>
+                Analyze Another Image
+            </button>
+        </div>
+    `;
+
+    return `
+        <div class="progressive-section">
+            <div class="confidence-band confidence-${confidenceTier}">
+                <span class="confidence-pill">${confidenceLabel}</span>
+                <span class="confidence-meaning">${confidenceMeaning}</span>
+            </div>
+            <div class="quality-chip ${qualityIssues.length === 0 ? 'quality-good' : (qualityIssues.length <= 2 ? 'quality-fair' : 'quality-poor')}">
+                <i class="fas fa-camera me-1"></i>${qualityLabel}
+            </div>
+        </div>
+
+        ${uncertainMode ? `
+            <div class="progressive-section uncertain-card">
+                <div class="uncertain-title"><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>Needs manual review</div>
+                <div class="uncertain-text">Model confidence is low/uncertain. Upload 1-2 clearer images and verify before treatment decisions.</div>
+            </div>
+        ` : ''}
+
+        ${aiHelpHTML}
+
+        <div class="progressive-section">
+            ${overviewHTML}
+        </div>
+
+        <div class="progressive-section d-flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-sm btn-outline-success" type="button" onclick="openMoreDetails()">
+                <i class="fas fa-list-ul me-1"></i>Open details
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="jumpToCareSection()">
+                <i class="fas fa-stethoscope me-1"></i>Open care guide
+            </button>
+        </div>
+
+        <div class="progressive-section">${extraDetailsHTML}</div>
+
+        <div class="progressive-section accordion mt-3" id="compactCareAccordion">
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="headingCareGuide">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCareGuide" aria-expanded="false" aria-controls="collapseCareGuide">
+                        <i class="fas fa-notes-medical me-2"></i>Care Guide
+                    </button>
+                </h2>
+                <div id="collapseCareGuide" class="accordion-collapse collapse" aria-labelledby="headingCareGuide" data-bs-parent="#compactCareAccordion">
+                    <div class="accordion-body">
+                        ${careGuideHTML}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="progressive-section mt-2">
+            <div class="trust-note">
+                <i class="fas fa-circle-info me-1"></i>AI assist only; confirm severe cases with a local agronomist.
+            </div>
+            ${nextStepsHTML}
+        </div>
+
+        <div class="mobile-sticky-cta">
+            <button class="btn btn-success w-100" onclick="resetUpload()">
+                <i class="fas fa-plus me-2"></i>Analyze Another Image
+            </button>
+        </div>
+    `;
+}
+
+function openMoreDetails() {
+    const detailsPanel = document.getElementById('collapseMoreDetails');
+    if (!detailsPanel) return;
+    const collapse = bootstrap.Collapse.getOrCreateInstance(detailsPanel, { toggle: false });
+    collapse.show();
+    setTimeout(() => {
+        detailsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+}
+
+function jumpToCareSection() {
+    const carePanel = document.getElementById('collapseCareGuide');
+    if (carePanel) {
+        const collapse = bootstrap.Collapse.getOrCreateInstance(carePanel, { toggle: false });
+        collapse.show();
+    }
+    const careSection = document.getElementById('careSection');
+    if (careSection) {
+        setTimeout(() => {
+            careSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+    }
+}
+
+function showAlert(message, type = 'info') {
+    // Remove existing alerts
+    const existingAlerts = document.querySelectorAll('.alert-custom');
+    existingAlerts.forEach(alert => alert.remove());
+
+    // Create new alert with ARIA live region
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show alert-custom`;
+    alertDiv.setAttribute('role', 'alert');
+    alertDiv.setAttribute('aria-live', 'assertive');
+    alertDiv.style.position = 'fixed';
+    alertDiv.style.top = '20px';
+    alertDiv.style.right = '20px';
+    alertDiv.style.zIndex = '9999';
+    alertDiv.style.minWidth = '300px';
+
+    alertDiv.innerHTML = `
+        ${escapeHtml(message)}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
+    `;
+
+    document.body.appendChild(alertDiv);
+
+    // Auto-remove after 5 seconds
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.remove();
+        }
+    }, 5000);
+}
+
+async function submitPredictionFeedback(isCorrect, prediction, confidence, clickedBtn = null) {
+    const feedbackButtons = document.querySelectorAll('#feedbackBar .feedback-btn');
+    feedbackButtons.forEach(b => { b.disabled = true; });
+    try {
+        const knowPlantName = document.getElementById('knowPlantName');
+        const plantTypeInput = document.getElementById('plantType');
+        const plantType = (knowPlantName && knowPlantName.checked && plantTypeInput && plantTypeInput.value.trim())
+            ? plantTypeInput.value.trim()
+            : null;
+
+        const payload = {
+            is_correct: !!isCorrect,
+            prediction: prediction,
+            confidence: confidence,
+            expected_label: null,
+            notes: null,
+            plant_type: plantType
+        };
+
+        const resp = await fetch('/api/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+            if (clickedBtn) {
+                clickedBtn.classList.remove('btn-outline-success', 'btn-outline-danger');
+                clickedBtn.classList.add(isCorrect ? 'btn-success' : 'btn-danger');
+            }
+            showAlert('Thanks! Your feedback was saved.', 'success');
+        } else {
+            feedbackButtons.forEach(b => { b.disabled = false; });
+            showAlert(data.error || 'Could not save feedback.', 'warning');
+        }
+    } catch (_err) {
+        feedbackButtons.forEach(b => { b.disabled = false; });
+        showAlert('Could not send feedback (network error).', 'warning');
+    }
+}
+
+// Utility function to format file size
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Add some interactive animations
+document.addEventListener('scroll', function () {
+    const cards = document.querySelectorAll('.feature-card, .card');
+    cards.forEach(card => {
+        const cardTop = card.getBoundingClientRect().top;
+        const cardVisible = 150;
+
+        if (cardTop < window.innerHeight - cardVisible) {
+            card.classList.add('fade-in');
+        }
+    });
+});
+
+// Plant suggestion functions
+function showPlantSuggestions() {
+    const suggestions = document.getElementById('plantSuggestions');
+    if (suggestions) {
+        suggestions.classList.remove('d-none');
+        suggestions.style.opacity = '0';
+        suggestions.style.transform = 'translateY(-10px)';
+        setTimeout(() => {
+            suggestions.style.transition = 'all 0.3s ease';
+            suggestions.style.opacity = '1';
+            suggestions.style.transform = 'translateY(0)';
+        }, 50);
+    }
+}
+
+function hidePlantSuggestions() {
+    // Delay hiding to allow clicking or tabbing into suggestions
+    setTimeout(() => {
+        const suggestions = document.getElementById('plantSuggestions');
+        const active = document.activeElement;
+        if (suggestions && suggestions.contains(active)) {
+            return;
+        }
+        if (suggestions) {
+            suggestions.style.transition = 'all 0.3s ease';
+            suggestions.style.opacity = '0';
+            suggestions.style.transform = 'translateY(-10px)';
+            setTimeout(() => {
+                suggestions.classList.add('d-none');
+            }, 300);
+        }
+    }, 200);
+}
+
+function filterPlantSuggestions() {
+    const input = document.getElementById('plantType');
+    const suggestions = document.getElementById('plantSuggestions');
+
+    if (!input || !suggestions) return;
+
+    const filter = input.value.toLowerCase();
+
+    if (filter.length > 0) {
+        suggestions.classList.remove('d-none');
+        suggestions.style.opacity = '0';
+        suggestions.style.transform = 'translateY(-10px)';
+
+        setTimeout(() => {
+            suggestions.style.transition = 'all 0.3s ease';
+            suggestions.style.opacity = '1';
+            suggestions.style.transform = 'translateY(0)';
+        }, 50);
+
+        // Filter suggestion buttons with animation
+        const suggestionButtons = document.querySelectorAll('.plant-suggestion');
+        suggestionButtons.forEach((button, index) => {
+            const plantName = button.dataset.plant.toLowerCase();
+            if (plantName.includes(filter)) {
+                button.style.display = 'inline-block';
+                button.style.opacity = '0';
+                button.style.transform = 'scale(0.8)';
+
+                setTimeout(() => {
+                    button.style.transition = 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+                    button.style.opacity = '1';
+                    button.style.transform = 'scale(1)';
+                }, index * 50);
+            } else {
+                button.style.transition = 'all 0.2s ease';
+                button.style.opacity = '0';
+                button.style.transform = 'scale(0.8)';
+                setTimeout(() => {
+                    button.style.display = 'none';
+                }, 200);
+            }
+        });
+    } else {
+        // Show all suggestions when input is empty
+        const suggestionButtons = document.querySelectorAll('.plant-suggestion');
+        suggestionButtons.forEach((button, index) => {
+            button.style.display = 'inline-block';
+            button.style.opacity = '0';
+            button.style.transform = 'scale(0.8)';
+
+            setTimeout(() => {
+                button.style.transition = 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+                button.style.opacity = '1';
+                button.style.transform = 'scale(1)';
+            }, index * 30);
+        });
+    }
+}
+
+// Removed sound effects and haptic feedback for better performance
+
+// Enhanced button interactions (sound effects removed)
+document.addEventListener('click', function (e) {
+    // Button click animations only
+    if (e.target.classList.contains('btn') || e.target.closest('.btn')) {
+        // Visual feedback only
+    }
+
+    if (e.target.classList.contains('plant-suggestion')) {
+        // Visual feedback only
+    }
+});
+
+// Enhanced form interactions (sound effects removed)
+document.addEventListener('input', function (e) {
+    if (e.target.id === 'plantType') {
+        // Visual feedback only
+    }
+});
+
+// Add keyboard shortcuts (sound effects removed)
+document.addEventListener('keydown', function (e) {
+    // Ctrl/Cmd + O to open file dialog
+    if ((e.ctrlKey || e.metaKey) && e.key === 'o') {
+        e.preventDefault();
+        document.getElementById('imageInput').click();
+    }
+
+    // Escape to reset (only when an image or result is active)
+    if (e.key === 'Escape') {
+        const resultsVisible = !document.getElementById('results')?.classList.contains('d-none');
+        const previewVisible = !document.getElementById('imagePreview')?.classList.contains('d-none');
+        if (selectedImageFile || resultsVisible || previewVisible) {
+            resetUpload();
+        }
+    }
+
+    // Enter to predict (when focused on predict button)
+    if (e.key === 'Enter' && e.target.id === 'predictBtn') {
+        e.preventDefault();
+        handlePrediction();
+    }
+});
+
