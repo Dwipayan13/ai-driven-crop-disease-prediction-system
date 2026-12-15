@@ -2,7 +2,7 @@
 title: AI Crop Disease Predictor
 emoji: 🌱
 colorFrom: green
-colorTo: emerald
+colorTo: blue
 sdk: docker
 app_port: 7860
 pinned: false
