@@ -1,0 +1,29 @@
+# Virtual environments and Python cache
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Version control and IDE files
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Large training dataset and runtime logs (not needed for inference container)
+data/train/
+data/validation/
+data/plantvillage dataset/
+data/uploads/
+data/*.jsonl
+
+# Local runtime DB and model backups
+plant_diseases.db
+models/*.backup.h5
+
+# OS & log clutter
+*.log
+.DS_Store
+Thumbs.db

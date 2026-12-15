@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ai-crop-disease-prediction
+    runtime: docker
+    plan: standard
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: KERAS_HOME
+        value: "/app/.keras"
