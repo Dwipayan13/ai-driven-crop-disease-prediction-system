@@ -102,6 +102,169 @@ def ensure_model_loaded():
         return load_crop_disease_model()
 
 # Optional extra disease descriptions from JSON file
+DISEASE_TRANSLATIONS = {}
+_TRANSLATIONS_MTIME = None
+
+
+def get_disease_translations():
+    """Load precomputed static offline translations from disease_info_translations.json."""
+    global DISEASE_TRANSLATIONS, _TRANSLATIONS_MTIME
+    path = 'disease_info_translations.json'
+    if not os.path.exists(path):
+        return DISEASE_TRANSLATIONS
+    try:
+        mtime = os.path.getmtime(path)
+        if _TRANSLATIONS_MTIME != mtime or not DISEASE_TRANSLATIONS:
+            with open(path, 'r', encoding='utf-8') as f:
+                DISEASE_TRANSLATIONS = json.load(f) or {}
+            _TRANSLATIONS_MTIME = mtime
+    except Exception:
+        pass
+    return DISEASE_TRANSLATIONS
+
+
+def _tr_text(text, lang: str):
+    if text is None:
+        return None
+    s = str(text)
+    if not s or not lang or lang == 'en':
+        return s
+    tmap = get_disease_translations().get(lang)
+    if not isinstance(tmap, dict):
+        return s
+    norm = ' '.join(s.split())
+    return tmap.get(s) or tmap.get(norm) or s
+
+
+def _tr_list(items, lang: str):
+    if not items:
+        return []
+    if isinstance(items, str):
+        return [_tr_text(items, lang)]
+    return [_tr_text(x, lang) for x in items if str(x).strip()]
+
+
+def _format_display_name(class_name: str):
+    if not class_name:
+        return 'Unknown'
+    return str(class_name).replace('___', ' - ').replace('_', ' ')
+
+
+def localize_disease_info(info: dict, lang: str = 'en') -> dict:
+    if not isinstance(info, dict):
+        return info
+    if not lang or lang == 'en':
+        return info
+    localized = dict(info)
+    for field in ('name', 'description', 'causal_agent', 'problem_type', 'severity', 'urgency', 'spread', 'differential_clues', 'note', 'crop_type', 'problem'):
+        if localized.get(field):
+            localized[field] = _tr_text(localized[field], lang)
+    for field in ('symptoms', 'treatment', 'prevention', 'organic_management', 'targeted_control', 'quick_actions', 'favorable_conditions', 'when_to_seek_help', 'do_not', 'affected_parts'):
+        if isinstance(localized.get(field), list):
+            localized[field] = _tr_list(localized[field], lang)
+    return localized
+
+
+RUNNER_UP_MSG_TEMPLATES = {
+    'en': 'Runner-up candidate is {name} ({pct}%).',
+    'hi': 'दूसरा संभावित रोग {name} ({pct}%) है।',
+    'bn': 'দ্বিতীয় সম্ভাব্য রোগ হলো {name} ({pct}%)।',
+    'es': 'El segundo candidato más probable es {name} ({pct}%).',
+    'fr': 'Le deuxième candidat le plus probable est {name} ({pct}%).',
+    'ta': 'இரண்டாவது சாத்தியமான நோய் {name} ({pct}%) ஆகும்.',
+    'te': 'రెండవ సంభావ్య వ్యాధి {name} ({pct}%).',
+    'mr': 'दुसरा संभाव्य रोग {name} ({pct}%) आहे.',
+}
+
+
+def localize_prediction_response(response: dict, lang: str = 'en') -> dict:
+    if not isinstance(response, dict):
+        return response
+    lang = (lang or 'en').strip().lower()
+    if lang not in ('en', 'hi', 'bn', 'es', 'fr', 'ta', 'te', 'mr'):
+        lang = 'en'
+    response['language'] = lang
+    if lang == 'en':
+        return response
+
+    if isinstance(response.get('disease_info'), dict):
+        response['disease_info'] = localize_disease_info(response['disease_info'], lang)
+
+    if isinstance(response.get('top3_disease_info'), list):
+        loc_t3d = []
+        for entry in response['top3_disease_info']:
+            if not isinstance(entry, dict):
+                continue
+            item = dict(entry)
+            if isinstance(item.get('disease_info'), dict):
+                item['disease_info'] = localize_disease_info(item['disease_info'], lang)
+                item['display_name'] = item['disease_info'].get('name') or _tr_text(_format_display_name(item.get('class')), lang)
+            loc_t3d.append(item)
+        response['top3_disease_info'] = loc_t3d
+
+    if isinstance(response.get('top3_predictions'), list):
+        t3_name_lookup = {
+            e.get('class'): e.get('display_name')
+            for e in response.get('top3_disease_info', [])
+            if isinstance(e, dict) and e.get('class')
+        }
+        loc_t3 = []
+        for pred in response['top3_predictions']:
+            if not isinstance(pred, dict):
+                continue
+            p = dict(pred)
+            cls = p.get('class', '')
+            fallback_name = _tr_text(_format_display_name(cls), lang)
+            p['display_name'] = t3_name_lookup.get(cls) or fallback_name
+            loc_t3.append(p)
+        response['top3_predictions'] = loc_t3
+
+    if isinstance(response.get('differential_note'), dict):
+        dn = dict(response['differential_note'])
+        r_cls = dn.get('runner_up_class', '')
+        r_name = dn.get('runner_up_name') or _format_display_name(r_cls)
+        loc_r_name = _tr_text(r_name, lang)
+        pct = round(float(dn.get('runner_up_confidence') or 0.0) * 100)
+        dn['runner_up_name'] = loc_r_name
+        dn['message'] = RUNNER_UP_MSG_TEMPLATES.get(lang, RUNNER_UP_MSG_TEMPLATES['en']).format(name=loc_r_name, pct=pct)
+        if dn.get('clue'):
+            dn['clue'] = _tr_text(dn['clue'], lang)
+        response['differential_note'] = dn
+
+    if isinstance(response.get('leaf_health_summary'), dict):
+        lhs = dict(response['leaf_health_summary'])
+        for k in ('stress_signal', 'lighting', 'sharpness'):
+            if lhs.get(k):
+                lhs[k] = _tr_text(lhs[k], lang)
+        response['leaf_health_summary'] = lhs
+
+    if isinstance(response.get('ai_help'), dict):
+        ah = dict(response['ai_help'])
+        for k in ('message', 'safety_note'):
+            if ah.get(k):
+                ah[k] = _tr_text(ah[k], lang)
+        for k in ('quality_advice', 'follow_up_steps'):
+            if isinstance(ah.get(k), list):
+                ah[k] = _tr_list(ah[k], lang)
+        response['ai_help'] = ah
+
+    if isinstance(response.get('ai_unknown_diagnosis'), dict):
+        ud = dict(response['ai_unknown_diagnosis'])
+        for k in ('message', 'description', 'next_step', 'safety_note'):
+            if ud.get(k):
+                ud[k] = _tr_text(ud[k], lang)
+        for k in ('symptoms', 'treatment', 'prevention'):
+            if isinstance(ud.get(k), list):
+                ud[k] = _tr_list(ud[k], lang)
+        if isinstance(ud.get('suspected_stress_pattern'), list):
+            ud['suspected_stress_pattern'] = [
+                _tr_text(str(s).replace('_', ' '), lang) for s in ud['suspected_stress_pattern']
+            ]
+        response['ai_unknown_diagnosis'] = ud
+
+    return response
+
+
 # We auto-generate `disease_info_extended.json` once so every class has richer fields.
 DISEASE_INFO_JSON = {}
 _DISEASE_INFO_SOURCE = 'disease_info_extended.json' if os.path.exists('disease_info_extended.json') else 'disease_info.json'
@@ -2212,12 +2375,12 @@ def _decode_uploaded_image(file_storage):
         }), 400)
 
 
-def _non_leaf_error_response(prediction_result):
+def _non_leaf_error_response(prediction_result, lang: str = 'en'):
     """Build standardized 400 response when an image fails the leaf validation gate."""
     analysis = prediction_result.get('real_time_analysis', {}) if isinstance(prediction_result, dict) else {}
     indicators = analysis.get('health_indicators', {}) if isinstance(analysis, dict) else {}
     return jsonify({
-        'error': 'Uploaded image does not appear to be a clear leaf image. Please upload a close leaf photo.',
+        'error': _tr_text('Uploaded image does not appear to be a clear leaf image. Please upload a close leaf photo.', lang),
         'code': 'NON_LEAF_IMAGE',
         'green_dominance': float(indicators.get('green_dominance', 0.0)),
         'green_ratio': float(indicators.get('green_ratio', 0.0)),
@@ -2253,10 +2416,11 @@ def predict():
         # Image quality gate
         quality = assess_image_quality(image)
         
-        # Get plant type from form data
+        # Get plant type and UI language from form data
         plant_type = request.form.get('plant_type', '').strip()
         if not plant_type:
             plant_type = None
+        lang = (request.form.get('language') or request.args.get('language') or 'en').strip().lower()
 
         # Enforce crop selection to avoid cross-crop false positives.
         if STRICT_REQUIRE_PLANT_TYPE and not plant_type:
@@ -2279,7 +2443,7 @@ def predict():
         # Hard block for non-leaf uploads (restores previous behavior).
         # The classifier is closed-set and would otherwise force a disease class.
         if isinstance(intelligent_prediction, dict) and not bool(intelligent_prediction.get('likely_leaf', True)):
-            return _non_leaf_error_response(intelligent_prediction)
+            return _non_leaf_error_response(intelligent_prediction, lang=lang)
         
         predicted_class = intelligent_prediction['class']
         confidence = intelligent_prediction['confidence']
@@ -2496,7 +2660,7 @@ def predict():
         if image_saved:
             response['image_saved'] = image_saved
         
-        return jsonify(response)
+        return jsonify(localize_prediction_response(response, lang))
     
     except Exception as e:
         return jsonify({'error': f'Server error: {str(e)}'}), 500
@@ -2548,13 +2712,14 @@ def get_agri_assistant():
     """Lazily initialize or refresh the offline AgriBot assistant."""
     global agri_assistant
     ensure_extended_disease_info_json()
+    translations = get_disease_translations()
     crops = sorted(crop_type_to_indices.keys()) if crop_type_to_indices else sorted({
         c.split('___')[0] for c in class_names if '___' in c
     })
     if agri_assistant is None:
-        agri_assistant = AgriAssistant(DISEASE_INFO_JSON, crops)
+        agri_assistant = AgriAssistant(DISEASE_INFO_JSON, crops, translations=translations)
     else:
-        agri_assistant.rebuild_index(DISEASE_INFO_JSON, crops)
+        agri_assistant.rebuild_index(DISEASE_INFO_JSON, crops, translations=translations)
     return agri_assistant
 
 
@@ -2579,6 +2744,7 @@ def api_diseases_search():
     try:
         query = (request.args.get('q') or '').strip()
         crop = (request.args.get('crop') or '').strip()
+        lang = (request.args.get('language') or request.args.get('lang') or 'en').strip().lower()
         limit = min(max(int(request.args.get('limit', '30')), 1), 100)
         ensure_extended_disease_info_json()
 
@@ -2590,7 +2756,7 @@ def api_diseases_search():
                 items.append({
                     'key': key,
                     'score': round(float(score), 2),
-                    **enrich_disease_info(key, info),
+                    **localize_disease_info(enrich_disease_info(key, info), lang),
                 })
         else:
             db_rows = db.search_diseases(query='', crop_type=crop or None, limit=limit)
@@ -2599,7 +2765,7 @@ def api_diseases_search():
                 json_info = get_disease_json_info(key) or {}
                 merged = dict(row)
                 merged.update(json_info)
-                items.append({'key': key, **enrich_disease_info(key, merged)})
+                items.append({'key': key, **localize_disease_info(enrich_disease_info(key, merged), lang)})
 
         all_crops = sorted({
             k.split('___')[0].replace('_', ' ')
@@ -2624,17 +2790,86 @@ def api_disease_details(class_name):
     """Return richer disease details for a given class label."""
     try:
         class_name = (class_name or "").strip()
+        lang = (request.args.get('language') or request.args.get('lang') or 'en').strip().lower()
+        if class_name == UNKNOWN_REVIEW_LABEL:
+            return jsonify(localize_disease_info(get_disease_data_for_class(class_name), lang))
         info = db.get_disease_info(class_name) or {}
         json_info = get_disease_json_info(class_name)
         if isinstance(json_info, dict):
             merged = dict(info)
             merged.update(json_info)
-            return jsonify(enrich_disease_info(class_name, merged))
+            return jsonify(localize_disease_info(enrich_disease_info(class_name, merged), lang))
         if info:
-            return jsonify(enrich_disease_info(class_name, info))
-        return jsonify(enrich_disease_info(class_name, {"name": class_name, "description": "No record found."}))
+            return jsonify(localize_disease_info(enrich_disease_info(class_name, info), lang))
+        return jsonify(localize_disease_info(enrich_disease_info(class_name, {"name": class_name, "description": "No record found."}), lang))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/localize_prediction', methods=['POST'])
+def api_localize_prediction():
+    """Re-localize an existing prediction response payload cleanly offline."""
+    try:
+        payload = request.get_json(silent=True) or {}
+        raw = payload.get('result')
+        lang = str(payload.get('language') or 'en').strip().lower()
+        if not isinstance(raw, dict):
+            return jsonify({'success': False, 'error': 'Missing result payload'}), 400
+
+        rebuilt = dict(raw)
+        predicted_class = str(rebuilt.get('prediction') or '')
+        plant_type = rebuilt.get('plant_type')
+
+        rebuilt['disease_info'] = get_disease_data_for_class(predicted_class, requested_plant_type=plant_type)
+
+        if isinstance(rebuilt.get('top3_predictions'), list) and rebuilt['top3_predictions']:
+            t3d = []
+            for pred in rebuilt['top3_predictions']:
+                cls = pred.get('class') if isinstance(pred, dict) else None
+                if not cls:
+                    continue
+                t3d.append({
+                    'class': cls,
+                    'confidence': pred.get('confidence'),
+                    'disease_info': get_disease_data_for_class(cls, requested_plant_type=plant_type),
+                })
+            rebuilt['top3_disease_info'] = t3d
+            diff_note = build_differential_note(t3d)
+            if diff_note:
+                rebuilt['differential_note'] = diff_note
+
+        lhs = rebuilt.get('leaf_health_summary')
+        qual = rebuilt.get('image_quality') if isinstance(rebuilt.get('image_quality'), dict) else {}
+        if isinstance(lhs, dict):
+            rebuilt['leaf_health_summary'] = build_leaf_health_summary({
+                'health_indicators': {
+                    'green_ratio': float(lhs.get('green_foliage_percent') or 0.0) / 100.0,
+                    'brown_red_ratio': float(lhs.get('brown_red_ratio') or 0.0),
+                    'edge_density': float(lhs.get('lesion_texture_index') or 0.0) / 100.0,
+                }
+            }, qual)
+
+        if rebuilt.get('ai_help') or rebuilt.get('ai_unknown_diagnosis') or bool(rebuilt.get('is_uncertain')) or predicted_class == UNKNOWN_REVIEW_LABEL:
+            sim_pred = {
+                'top3_predictions': rebuilt.get('top3_predictions') or [],
+                'real_time_analysis': {
+                    'health_indicators': {
+                        'green_dominance': float((lhs or {}).get('green_foliage_percent') or 0.0) / 100.0,
+                        'brown_red_ratio': float((lhs or {}).get('brown_red_ratio') or 0.0),
+                        'edge_density': float((lhs or {}).get('lesion_texture_index') or 0.0) / 100.0,
+                        'brightness': float((qual.get('metrics') or {}).get('brightness') or 120.0),
+                    }
+                }
+            }
+            if rebuilt.get('ai_help'):
+                rebuilt['ai_help'] = build_unknown_leaf_ai_help(sim_pred, qual, requested_plant_type=plant_type)
+            if rebuilt.get('ai_unknown_diagnosis'):
+                rebuilt['ai_unknown_diagnosis'] = build_ai_unknown_disease_profile(sim_pred, qual, requested_plant_type=plant_type)
+
+        localized = localize_prediction_response(rebuilt, lang)
+        return jsonify({'success': True, 'result': localized})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze_image():
@@ -2656,6 +2891,7 @@ def analyze_image():
 
         quality = assess_image_quality(image)
         plant_type = request.form.get('plant_type', '').strip() or None
+        lang = (request.form.get('language') or request.args.get('language') or 'en').strip().lower()
         
         # Get prediction
         intelligent_prediction = predict_disease(image, plant_type)
@@ -2665,7 +2901,7 @@ def analyze_image():
             return jsonify({'error': error_msg}), 500
 
         if isinstance(intelligent_prediction, dict) and not bool(intelligent_prediction.get('likely_leaf', True)):
-            return _non_leaf_error_response(intelligent_prediction)
+            return _non_leaf_error_response(intelligent_prediction, lang=lang)
         
         predicted_class = intelligent_prediction['class']
         confidence = intelligent_prediction['confidence']
@@ -2703,7 +2939,7 @@ def analyze_image():
         if isinstance(intelligent_prediction, dict) and 'plant_type_warning' in intelligent_prediction:
             response['plant_type_warning'] = intelligent_prediction['plant_type_warning']
         
-        return jsonify(response)
+        return jsonify(localize_prediction_response(response, lang))
     
     except Exception as e:
         return jsonify({'error': f'Server error: {str(e)}'}), 500

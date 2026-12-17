@@ -213,6 +213,121 @@ UI_PHRASES = {
     },
 }
 
+REPLY_LABELS = {
+    "en": {
+        "agent": "Agent",
+        "spread": "Spread",
+        "urgency": "Urgency",
+        "severity": "Severity",
+        "cause": "Cause",
+        "active_scan": "Active scan",
+        "top_candidates": "Top model candidates on your scan",
+        "vigor_fmt": "- Green leaf vigor: {green}%, Lesion edge density: {edge}%",
+        "levels": {"High": "High", "Moderate": "Moderate", "Low": "Low"},
+        "cnn_line": "- **CNN Leaf Scanner ({count} crops)**: {crops}",
+        "db_line": "- **Extended Reference Database ({count} total disease guides)**: also includes {crops}",
+        "crops_hint": "- Ask about any crop or symptom (e.g., *Rice blast*, *Wheat yellow rust*, *Mango anthracnose*, *Cotton blight*, or *Tomato early blight*).",
+    },
+    "hi": {
+        "agent": "रोग कारक",
+        "spread": "फैलाव",
+        "urgency": "तात्कालिकता",
+        "severity": "गंभीरता",
+        "cause": "कारण",
+        "active_scan": "सक्रिय स्कैन",
+        "top_candidates": "आपके स्कैन के शीर्ष संभावित परिणाम",
+        "vigor_fmt": "- हरी पत्ती की सक्रियता: {green}%, धब्बों का घनत्व: {edge}%",
+        "levels": {"High": "उच्च", "Moderate": "मध्यम", "Low": "कम"},
+        "cnn_line": "- **CNN लीफ स्कैनर ({count} फसलें)**: {crops}",
+        "db_line": "- **विस्तारित रोग डेटाबेस (कुल {count} गाइड)**: इसमें यह भी शामिल हैं: {crops}",
+        "crops_hint": "- किसी भी फसल या लक्षण के बारे में पूछें (जैसे *धान का ब्लास्ट*, *गेहूं का पीला रतुआ*, *आम का एन्थ्रेक्नोज़*, या *टमाटर का अगेती झुलसा*)।",
+    },
+    "bn": {
+        "agent": "রোগের কারণ",
+        "spread": "ছড়ানোর ধরন",
+        "urgency": "জরুরি মাত্রা",
+        "severity": "তীব্রতা",
+        "cause": "কারণ",
+        "active_scan": "বর্তমান স্ক্যান",
+        "top_candidates": "আপনার স্ক্যানের শীর্ষ সম্ভাব্য রোগসমূহ",
+        "vigor_fmt": "- সবুজ পাতার সতেজতা: {green}%, দাগের ঘনত্ব: {edge}%",
+        "levels": {"High": "উচ্চ", "Moderate": "মাঝারি", "Low": "কম"},
+        "cnn_line": "- **CNN পাতা স্ক্যানার ({count}টি ফসল)**: {crops}",
+        "db_line": "- **বিস্তারিত তথ্যভাণ্ডার (মোট {count}টি রোগের গাইড)**: এতে আরও রয়েছে: {crops}",
+        "crops_hint": "- যেকোনো ফসল বা লক্ষণ সম্পর্কে জিজ্ঞাসা করুন (যেমন *ধানের ব্লাস্ট*, *গমের হলুদ মরিচা*, *আমের অ্যানথ্রাকনোজ*, বা *টমেটো আর্লি ব্লাইট*)।",
+    },
+    "es": {
+        "agent": "Agente causal",
+        "spread": "Propagación",
+        "urgency": "Urgencia",
+        "severity": "Gravedad",
+        "cause": "Causa",
+        "active_scan": "Escaneo activo",
+        "top_candidates": "Principales candidatos del modelo en su imagen",
+        "vigor_fmt": "- Vigor de hoja verde: {green}%, Densidad de bordes de lesión: {edge}%",
+        "levels": {"High": "Alta", "Moderate": "Moderada", "Low": "Baja"},
+        "cnn_line": "- **Escáner foliar CNN ({count} cultivos)**: {crops}",
+        "db_line": "- **Base de datos ampliada ({count} guías de enfermedades)**: también incluye {crops}",
+        "crops_hint": "- Pregunte sobre cualquier cultivo o síntoma (p. ej., *tizón temprano del tomate*, *añublo del arroz*, *roya del trigo*).",
+    },
+    "fr": {
+        "agent": "Agent causal",
+        "spread": "Propagation",
+        "urgency": "Urgence",
+        "severity": "Gravité",
+        "cause": "Cause",
+        "active_scan": "Analyse active",
+        "top_candidates": "Principaux résultats du modèle sur votre image",
+        "vigor_fmt": "- Vigueur du feuillage vert : {green}%, Densité des bords de lésion : {edge}%",
+        "levels": {"High": "Élevée", "Moderate": "Modérée", "Low": "Faible"},
+        "cnn_line": "- **Scanner foliaire CNN ({count} cultures)** : {crops}",
+        "db_line": "- **Base de référence étendue ({count} guides)** : inclut également {crops}",
+        "crops_hint": "- Posez une question sur n'importe quelle culture ou symptôme (ex. *mildiou de la tomate*, *pyriculariose du riz*, *rouille jaune du blé*).",
+    },
+    "ta": {
+        "agent": "நோய் காரணி",
+        "spread": "பரவும் விதம்",
+        "urgency": "அவசர நிலை",
+        "severity": "தீவிரம்",
+        "cause": "காரணம்",
+        "active_scan": "தற்போதைய ஆய்வு",
+        "top_candidates": "உங்கள் ஸ்கேனில் முக்கிய நோய்க் கணிப்புகள்",
+        "vigor_fmt": "- பச்சை இலை வளம்: {green}%, புள்ளி அடர்த்தி: {edge}%",
+        "levels": {"High": "அதிகம்", "Moderate": "மிதமானது", "Low": "குறைவு"},
+        "cnn_line": "- **CNN இலை ஸ்கேனர் ({count} பயிர்கள்)**: {crops}",
+        "db_line": "- **விரிவான தரவுத்தளம் ({count} நோய் வழிகாட்டிகள்)**: இவையும் உள்ளன: {crops}",
+        "crops_hint": "- எந்தப் பயிர் அல்லது அறிகுறியையும் கேளுங்கள் (எ.கா., *நெல் குலைநோய்*, *தக்காளி ஆரம்ப கருகல்*, *மா ஆந்த்ராக்னோஸ்*).",
+    },
+    "te": {
+        "agent": "వ్యాధి కారకం",
+        "spread": "వ్యాప్తి",
+        "urgency": "అత్యవసరత",
+        "severity": "తీవ్రత",
+        "cause": "కారణం",
+        "active_scan": "ప్రస్తుత స్కాన్",
+        "top_candidates": "మీ స్కాన్‌లో ప్రధాన మోడల్ అంచనాలు",
+        "vigor_fmt": "- ఆకుపచ్చ ఆకు బలం: {green}%, మచ్చల అంచు సాంద్రత: {edge}%",
+        "levels": {"High": "అధికం", "Moderate": "మధ్యస్థం", "Low": "తక్కువ"},
+        "cnn_line": "- **CNN ఆకు స్కానర్ ({count} పంటలు)**: {crops}",
+        "db_line": "- **విస్తృత డేటాబేస్ ({count} వ్యాధి గైడ్లు)**: ఇవి కూడా ఉన్నాయి: {crops}",
+        "crops_hint": "- ఏదైనా పంట లేదా లక్షణం గురించి అడగండి (ఉదా. *వరి బ్లాస్ట్*, *టమాటా ఎర్లీ బ్లైట్*, *మామిడి ఆంత్రాక్నోజ్*).",
+    },
+    "mr": {
+        "agent": "रोग कारक",
+        "spread": "प्रसार",
+        "urgency": "तातडी",
+        "severity": "तीव्रता",
+        "cause": "कारण",
+        "active_scan": "सध्याचे स्कॅन",
+        "top_candidates": "तुमच्या स्कॅनमधील प्रमुख संभाव्य रोग",
+        "vigor_fmt": "- हिरव्या पानांची तंदुरुस्ती: {green}%, डागांची घनता: {edge}%",
+        "levels": {"High": "उच्च", "Moderate": "मध्यम", "Low": "कमी"},
+        "cnn_line": "- **CNN पान स्कॅनर ({count} पिके)**: {crops}",
+        "db_line": "- **विस्तारित डेटाबेस (एकूण {count} रोग मार्गदर्शक)**: यात हेही समाविष्ट आहे: {crops}",
+        "crops_hint": "- कोणत्याही पिकाबद्दल किंवा लक्षणाबद्दल विचारा (उदा. *भातावरील करपा*, *टोमॅटो लवकर येणारा करपा*, *आंब्यावरील करपा*).",
+    },
+}
+
 
 def _tokenize(text: str):
     if not text:
@@ -231,17 +346,41 @@ def _tokenize(text: str):
 class AgriAssistant:
     """Offline retrieval + context-aware agronomy assistant."""
 
-    def __init__(self, knowledge_source: dict, trained_crops: list):
+    def __init__(self, knowledge_source: dict, trained_crops: list, translations: dict = None):
         self.knowledge = knowledge_source or {}
         self.trained_crops = sorted(set(trained_crops or []))
+        self.translations = translations or {}
         self.docs = {}
         self.idf = {}
-        self.rebuild_index(self.knowledge, self.trained_crops)
+        self.rebuild_index(self.knowledge, self.trained_crops, self.translations)
 
-    def rebuild_index(self, knowledge_source: dict, trained_crops: list = None):
+    def _tr(self, text, lang: str) -> str:
+        """Translate a pre-computed knowledge string into `lang`, falling back to `text`."""
+        if not text:
+            return ""
+        s = str(text)
+        if not lang or lang == "en":
+            return s
+        lang_map = self.translations.get(lang)
+        if not isinstance(lang_map, dict):
+            return s
+        norm = " ".join(s.split())
+        return lang_map.get(s) or lang_map.get(norm) or s
+
+    def _tr_list(self, items, lang: str) -> list:
+        """Translate a list of strings (or scalar string) into `lang`."""
+        if not items:
+            return []
+        if isinstance(items, str):
+            return [self._tr(items, lang)]
+        return [self._tr(item, lang) for item in items if str(item).strip()]
+
+    def rebuild_index(self, knowledge_source: dict, trained_crops: list = None, translations: dict = None):
         self.knowledge = knowledge_source or {}
         if trained_crops is not None:
             self.trained_crops = sorted(set(trained_crops))
+        if translations is not None:
+            self.translations = translations
         self.docs = {}
         df = Counter()
         valid_entries = {
@@ -262,6 +401,11 @@ class AgriAssistant:
                 " ".join(info.get("prevention", []) or []),
                 " ".join(info.get("differential_clues", []) or []),
             ]
+            name_key = " ".join(str(info.get("name", "")).split())
+            if name_key and isinstance(self.translations, dict):
+                for _tmap in self.translations.values():
+                    if isinstance(_tmap, dict) and name_key in _tmap:
+                        parts.append(_tmap[name_key])
             tokens = _tokenize(" ".join(parts))
             tf = Counter(tokens)
             self.docs[key] = tf
@@ -329,6 +473,7 @@ class AgriAssistant:
     def reply(self, message: str, lang: str = "en", context: dict = None) -> dict:
         lang = lang if lang in SUPPORTED_LANGUAGES else "en"
         ph = UI_PHRASES[lang]
+        rl = REPLY_LABELS.get(lang, REPLY_LABELS["en"])
         msg = (message or "").strip()
         if not msg:
             return {
@@ -347,8 +492,8 @@ class AgriAssistant:
             extra = ""
             ctx_cls = context.get("predicted_class")
             if ctx_cls and ctx_cls in self.knowledge:
-                cname = self.knowledge[ctx_cls].get("name", ctx_cls)
-                extra = f"\n\nActive scan: **{cname}**."
+                cname = self._tr(self.knowledge[ctx_cls].get("name", ctx_cls), lang)
+                extra = f"\n\n{rl['active_scan']}: **{cname}**."
             return {
                 "reply": ph["greeting"] + extra,
                 "language": lang,
@@ -367,9 +512,9 @@ class AgriAssistant:
             db_only = [c for c in all_crops if c not in self.trained_crops]
             text = (
                 f"**{ph['crops_header']}**\n"
-                f"- **CNN Leaf Scanner ({len(self.trained_crops)} crops)**: {trained_str}\n"
-                f"- **Extended Reference Database ({len(self.docs)} total disease guides)**: also includes {', '.join(db_only)}\n"
-                "- Ask about any crop or symptom (e.g., *Rice blast*, *Wheat yellow rust*, *Mango anthracnose*, *Cotton blight*, or *Tomato early blight*)."
+                f"{rl['cnn_line'].format(count=len(self.trained_crops), crops=trained_str)}\n"
+                f"{rl['db_line'].format(count=len(self.docs), crops=', '.join(db_only))}\n"
+                f"{rl['crops_hint']}"
             )
             return {
                 "reply": text,
@@ -415,10 +560,23 @@ class AgriAssistant:
                 "suggested_followups": ph["suggestions"],
             }
 
-        display_name = target_info.get("name", target_key.replace("___", " - ").replace("_", " "))
+        raw_name = target_info.get("name", target_key.replace("___", " - ").replace("_", " "))
+        display_name = self._tr(raw_name, lang)
         is_healthy = "healthy" in target_key.lower()
         urgency_raw = str(target_info.get("urgency", "Medium"))
-        urgency_disp = ph["urgency_labels"].get(urgency_raw, urgency_raw)
+        urgency_disp = ph["urgency_labels"].get(urgency_raw, self._tr(urgency_raw, lang))
+        severity_disp = self._tr(target_info.get("severity", "Medium"), lang)
+        description_disp = self._tr(target_info.get("description", ""), lang)
+        causal_agent_disp = self._tr(target_info.get("causal_agent", ""), lang)
+        spread_disp = self._tr(target_info.get("spread", ""), lang)
+        symptoms_disp = self._tr_list(target_info.get("symptoms"), lang)
+        treatment_disp = self._tr_list(target_info.get("treatment"), lang)
+        targeted_disp = self._tr_list(target_info.get("targeted_control"), lang)
+        organic_disp = self._tr_list(target_info.get("organic_management"), lang)
+        prevention_disp = self._tr_list(target_info.get("prevention"), lang)
+        quick_disp = self._tr_list(target_info.get("quick_actions"), lang)
+        favorable_disp = self._tr_list(target_info.get("favorable_conditions"), lang)
+        clues_disp = self._tr_list(target_info.get("differential_clues"), lang)
 
         lines = []
         if not used_context and not ctx_valid and intent == "overview":
@@ -427,87 +585,93 @@ class AgriAssistant:
         if is_healthy and intent in ("overview", "treatment", "organic", "urgency"):
             lines.append(f"**{display_name}**")
             lines.append(ph["healthy_txt"])
-            prev_bullets = self._format_bullets(target_info.get("prevention"))
+            prev_bullets = self._format_bullets(prevention_disp)
             if prev_bullets:
                 lines.append(f"\n**{ph['prevention_header']}**\n{prev_bullets}")
         elif intent == "treatment":
             lines.append(f"**{display_name} — {ph['treatment_header']}**")
-            t_bullets = self._format_bullets(target_info.get("targeted_control") or target_info.get("treatment"))
+            t_bullets = self._format_bullets(targeted_disp or treatment_disp)
             if t_bullets:
                 lines.append(t_bullets)
-            o_bullets = self._format_bullets(target_info.get("organic_management"), max_items=2)
+            o_bullets = self._format_bullets(organic_disp, max_items=2)
             if o_bullets:
                 lines.append(f"\n**{ph['organic_header']}**\n{o_bullets}")
         elif intent == "organic":
             lines.append(f"**{display_name} — {ph['organic_header']}**")
-            o_bullets = self._format_bullets(target_info.get("organic_management") or target_info.get("treatment"))
+            o_bullets = self._format_bullets(organic_disp or treatment_disp)
             if o_bullets:
                 lines.append(o_bullets)
         elif intent == "prevention":
             lines.append(f"**{display_name} — {ph['prevention_header']}**")
-            p_bullets = self._format_bullets(target_info.get("prevention"))
+            p_bullets = self._format_bullets(prevention_disp)
             if p_bullets:
                 lines.append(p_bullets)
         elif intent == "symptoms":
             lines.append(f"**{display_name} — {ph['symptoms_header']}**")
-            s_bullets = self._format_bullets(target_info.get("symptoms"))
+            s_bullets = self._format_bullets(symptoms_disp)
             if s_bullets:
                 lines.append(s_bullets)
-            clues = self._format_bullets(target_info.get("differential_clues"), max_items=2)
+            clues = self._format_bullets(clues_disp, max_items=2)
             if clues:
                 lines.append(f"\n**{ph['compare_header']}**\n{clues}")
         elif intent == "cause":
             lines.append(f"**{display_name} — {ph['cause_header']}**")
-            if target_info.get("causal_agent"):
-                lines.append(f"- **Agent:** {target_info['causal_agent']}")
-            if target_info.get("spread"):
-                lines.append(f"- **Spread:** {target_info['spread']}")
-            fav = self._format_bullets(target_info.get("favorable_conditions"), max_items=3)
+            if causal_agent_disp:
+                lines.append(f"- **{rl['agent']}:** {causal_agent_disp}")
+            if spread_disp:
+                lines.append(f"- **{rl['spread']}:** {spread_disp}")
+            fav = self._format_bullets(favorable_disp, max_items=3)
             if fav:
                 lines.append(fav)
         elif intent == "urgency":
             lines.append(f"**{display_name} — {ph['urgency_header']}**")
-            lines.append(f"- **Urgency:** {urgency_disp} | **Severity:** {target_info.get('severity', 'Medium')}")
-            if target_info.get("spread"):
-                lines.append(f"- {target_info['spread']}")
-            qa = self._format_bullets(target_info.get("quick_actions"), max_items=3)
+            lines.append(f"- **{rl['urgency']}:** {urgency_disp} | **{rl['severity']}:** {severity_disp}")
+            if spread_disp:
+                lines.append(f"- {spread_disp}")
+            qa = self._format_bullets(quick_disp, max_items=3)
             if qa:
                 lines.append(qa)
         elif intent == "compare":
             lines.append(f"**{display_name} — {ph['compare_header']}**")
-            clues = self._format_bullets(target_info.get("differential_clues"))
+            clues = self._format_bullets(clues_disp)
             if clues:
                 lines.append(clues)
             top3 = context.get("top3_predictions") or []
             if len(top3) > 1:
-                lines.append("\nTop model candidates on your scan:")
+                lines.append(f"\n{rl['top_candidates']}:")
                 for item in top3[:3]:
-                    cname = item.get("display_name") or item.get("class", "")
+                    cls_id = item.get("class", "")
+                    kinfo = self.knowledge.get(cls_id, {}) if cls_id else {}
+                    raw_c = item.get("display_name") or kinfo.get("name") or cls_id.replace("___", " - ").replace("_", " ")
+                    cname = self._tr(raw_c, lang)
                     pct = item.get("confidence_percent") or round(float(item.get("confidence", 0)) * 100, 1)
                     lines.append(f"- {cname}: {pct}%")
         elif intent == "confidence":
             conf = float(context.get("confidence") or 0.0)
             pct = round(conf * 100, 1)
-            level = "High" if conf >= 0.8 else ("Moderate" if conf >= 0.55 else "Low")
+            level_key = "High" if conf >= 0.8 else ("Moderate" if conf >= 0.55 else "Low")
+            level = rl["levels"].get(level_key, level_key)
             unc_hint = ph["uncertain_txt"] if (conf < 0.7 or context.get("is_uncertain")) else ""
             lines.append(f"**{display_name} — {ph['confidence_header']}**")
             lines.append(ph["confidence_note"].format(pct=pct, level=level, uncertain_hint=unc_hint))
             hi = context.get("health_indicators") or {}
             if hi:
                 lines.append(
-                    f"- Green leaf vigor: {round(float(hi.get('green_dominance', 0)) * 100, 1)}%, "
-                    f"Lesion edge density: {round(float(hi.get('edge_density', 0)) * 100, 1)}%"
+                    rl["vigor_fmt"].format(
+                        green=round(float(hi.get("green_dominance", 0)) * 100, 1),
+                        edge=round(float(hi.get("edge_density", 0)) * 100, 1),
+                    )
                 )
         else:
             lines.append(f"**{display_name}** ({urgency_disp})")
-            if target_info.get("description"):
-                lines.append(target_info["description"])
-            if target_info.get("causal_agent"):
-                lines.append(f"- **Cause:** {target_info['causal_agent']}")
-            s_bullets = self._format_bullets(target_info.get("symptoms"), max_items=3)
+            if description_disp:
+                lines.append(description_disp)
+            if causal_agent_disp:
+                lines.append(f"- **{rl['cause']}:** {causal_agent_disp}")
+            s_bullets = self._format_bullets(symptoms_disp, max_items=3)
             if s_bullets:
                 lines.append(f"\n**{ph['symptoms_header']}**\n{s_bullets}")
-            t_bullets = self._format_bullets(target_info.get("quick_actions") or target_info.get("treatment"), max_items=3)
+            t_bullets = self._format_bullets(quick_disp or treatment_disp, max_items=3)
             if t_bullets:
                 lines.append(f"\n**{ph['treatment_header']}**\n{t_bullets}")
 
@@ -515,16 +679,16 @@ class AgriAssistant:
         for sc, mk, minfo in search_hits[:3]:
             matched_list.append({
                 "key": mk,
-                "name": minfo.get("name", mk),
+                "name": self._tr(minfo.get("name", mk), lang),
                 "crop": mk.split("___")[0].replace("_", " ") if "___" in mk else minfo.get("crop_type", ""),
-                "urgency": minfo.get("urgency", "Medium"),
+                "urgency": ph["urgency_labels"].get(str(minfo.get("urgency", "Medium")), self._tr(minfo.get("urgency", "Medium"), lang)),
             })
         if not matched_list and target_key:
             matched_list.append({
                 "key": target_key,
                 "name": display_name,
                 "crop": target_key.split("___")[0].replace("_", " ") if "___" in target_key else "",
-                "urgency": urgency_raw,
+                "urgency": urgency_disp,
             })
 
         return {

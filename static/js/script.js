@@ -15,11 +15,18 @@ let isPredicting = false;
 let lastAnalyzedImageSrc = '';
 let lastAnalyzedImageName = '';
 let lastPredictionContext = null;
+let lastPredictionResult = null;
 let loadingShowTimer = null;
 let loadingRevealTimer = null;
 let resultsShowTimer = null;
 let resultsRevealTimer = null;
 let previewRevealTimer = null;
+
+function uiT(key, fallback) {
+    return (window.CropI18n && typeof window.CropI18n.t === 'function')
+        ? window.CropI18n.t(key, fallback)
+        : (fallback || key);
+}
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -137,13 +144,27 @@ function stopSpeechSummary() {
     if (readBtn) {
         readBtn.dataset.speaking = 'false';
         readBtn.setAttribute('aria-pressed', 'false');
-        readBtn.innerHTML = '<i class="fas fa-volume-up me-1" aria-hidden="true"></i>Read Aloud';
+        readBtn.innerHTML = `<i class="fas fa-volume-up me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_read_aloud', 'Read Aloud'))}`;
     }
+}
+
+function pickSpeechVoice(locale) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof window.speechSynthesis.getVoices !== 'function') {
+        return null;
+    }
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length || !locale) return null;
+    const norm = locale.toLowerCase();
+    const base = norm.split('-')[0];
+    return voices.find(v => (v.lang || '').toLowerCase() === norm)
+        || voices.find(v => (v.lang || '').toLowerCase().startsWith(base + '-'))
+        || voices.find(v => (v.lang || '').toLowerCase() === base)
+        || null;
 }
 
 function toggleSpeechSummary(summaryText) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        showAlert('Read Aloud is not supported in this browser.', 'info');
+        showAlert(uiT('speech_not_supported', 'Read Aloud is not supported in this browser.'), 'info');
         return;
     }
     const readBtn = document.getElementById('readAloudBtn');
@@ -156,7 +177,10 @@ function toggleSpeechSummary(summaryText) {
     try {
         const utterance = new SpeechSynthesisUtterance(summaryText);
         if (window.CropI18n && typeof window.CropI18n.getSpeechLocale === 'function') {
-            utterance.lang = window.CropI18n.getSpeechLocale();
+            const locale = window.CropI18n.getSpeechLocale();
+            utterance.lang = locale;
+            const voice = pickSpeechVoice(locale);
+            if (voice) utterance.voice = voice;
         }
         utterance.rate = 0.96;
         utterance.onend = () => stopSpeechSummary();
@@ -164,7 +188,7 @@ function toggleSpeechSummary(summaryText) {
         if (readBtn) {
             readBtn.dataset.speaking = 'true';
             readBtn.setAttribute('aria-pressed', 'true');
-            readBtn.innerHTML = '<i class="fas fa-stop me-1" aria-hidden="true"></i>Stop Reading';
+            readBtn.innerHTML = `<i class="fas fa-stop me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_stop_reading', 'Stop Reading'))}`;
         }
         window.speechSynthesis.speak(utterance);
     } catch (_e) {
@@ -765,6 +789,7 @@ function displayImagePreview(file) {
 
 function resetUpload() {
     lastPredictionContext = null;
+    lastPredictionResult = null;
     clearPendingUiTimers();
     stopSpeechSummary();
     const imagePreview = document.getElementById('imagePreview');
@@ -900,6 +925,8 @@ async function handlePrediction() {
         showLoading();
         const formData = new FormData();
         formData.append('image', file);
+        const activeLang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
+        formData.append('language', activeLang);
 
         // Add plant type only if user provided it
         if (knowPlantName.checked && plantType.value.trim()) {
@@ -1009,6 +1036,7 @@ function hideLoading() {
 }
 
 function displayResults(result) {
+    lastPredictionResult = result;
     lastPredictionContext = {
         predicted_class: result.prediction || null,
         confidence: result.confidence || 0,
@@ -1061,11 +1089,13 @@ function displayResults(result) {
                 || !result.disease_info.severity;
 
             if (needsEnrichment && result.prediction) {
-                fetch(`/api/disease/${encodeURIComponent(result.prediction)}`)
+                const activeLang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
+                fetch(`/api/disease/${encodeURIComponent(result.prediction)}?language=${encodeURIComponent(activeLang)}`)
                     .then(r => r.ok ? r.json() : null)
                     .then(data => {
                         if (data && !data.error) {
                             const patched = { ...result, disease_info: data };
+                            lastPredictionResult = patched;
                             predictionResult.innerHTML = createResultsHTML(patched);
                             revealProgressiveSections(predictionResult);
                         }
@@ -1130,29 +1160,29 @@ function displayInvalidImageCard(result) {
     document.body.classList.add('results-active');
 
     const debugBits = [];
-    if (typeof result.leaf_score === 'number') debugBits.push(`Leaf score: ${result.leaf_score}`);
-    if (typeof result.green_ratio === 'number') debugBits.push(`Green coverage: ${(result.green_ratio * 100).toFixed(1)}%`);
-    if (typeof result.face_count === 'number') debugBits.push(`Faces: ${result.face_count}`);
+    if (typeof result.leaf_score === 'number') debugBits.push(`${uiT('lbl_leaf_score', 'Leaf score:')} ${result.leaf_score}`);
+    if (typeof result.green_ratio === 'number') debugBits.push(`${uiT('lbl_green_coverage', 'Green coverage:')} ${(result.green_ratio * 100).toFixed(1)}%`);
+    if (typeof result.face_count === 'number') debugBits.push(`${uiT('lbl_faces', 'Faces:')} ${result.face_count}`);
 
     predictionResult.innerHTML = `
         <div class="invalid-image-card progressive-section is-visible">
             <h5 class="invalid-image-title">
-                <i class="fas fa-image me-2"></i>Image is not a clear leaf
+                <i class="fas fa-image me-2"></i>${escapeHtml(uiT('lbl_invalid_leaf_title', 'Image is not a clear leaf'))}
             </h5>
             <p class="mb-2">${escapeHtml(result.error || 'Please upload a clear leaf image for disease analysis.')}</p>
             ${debugBits.length ? `<p class="invalid-image-metrics">${escapeHtml(debugBits.join(' | '))}</p>` : ''}
             <div class="invalid-image-guide mt-3">
-                <div class="fw-bold mb-1">Use this quality checklist:</div>
+                <div class="fw-bold mb-1">${escapeHtml(uiT('lbl_quality_checklist', 'Use this quality checklist:'))}</div>
                 <ul class="mb-0">
-                    <li>Take a close photo of one leaf that fills most of the frame.</li>
-                    <li>Use bright light; avoid blur, glare, or shadows.</li>
-                    <li>Avoid people, posters, text, and cluttered backgrounds.</li>
-                    <li>Upload 2-3 angles if symptoms are unclear.</li>
+                    <li>${escapeHtml(uiT('chk_1', 'Take a close photo of one leaf that fills most of the frame.'))}</li>
+                    <li>${escapeHtml(uiT('chk_2', 'Use bright light; avoid blur, glare, or shadows.'))}</li>
+                    <li>${escapeHtml(uiT('chk_3', 'Avoid people, posters, text, and cluttered backgrounds.'))}</li>
+                    <li>${escapeHtml(uiT('chk_4', 'Upload 2-3 angles if symptoms are unclear.'))}</li>
                 </ul>
             </div>
             <div class="text-center mt-3">
                 <button class="btn btn-success" onclick="resetUpload()">
-                    <i class="fas fa-plus me-2"></i>Analyze Another Image
+                    <i class="fas fa-plus me-2"></i>${escapeHtml(uiT('btn_analyze_another', 'Analyze Another Image'))}
                 </button>
             </div>
         </div>
@@ -1192,23 +1222,30 @@ function createResultsHTML(result) {
         is_uncertain
     } = result;
 
-    // Format prediction name
+    // Format prediction name (prefer localized disease_info.name when available)
     const safePrediction = String(prediction || 'Unknown');
-    const predictionName = escapeHtml(safePrediction.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()));
+    const rawDisplayTitle = (disease_info && disease_info.name)
+        ? String(disease_info.name)
+        : safePrediction.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    const predictionName = escapeHtml(rawDisplayTitle);
 
     // Calculate confidence percentage
     const confidencePercent = Math.round((confidence || 0) * 100);
     const confidenceTier = confidencePercent >= 80 ? 'high' : (confidencePercent >= 55 ? 'medium' : 'low');
     const confidenceBadgeClass = confidenceTier === 'high' ? 'good' : 'warn';
-    const confidenceLabel = confidenceTier === 'high' ? 'High confidence' : (confidenceTier === 'medium' ? 'Medium confidence' : 'Low / review');
+    const confidenceLabel = confidenceTier === 'high'
+        ? uiT('lbl_high_conf', 'High confidence')
+        : (confidenceTier === 'medium' ? uiT('lbl_med_conf', 'Medium confidence') : uiT('lbl_low_conf', 'Low / review'));
     const confidenceMeaning = confidenceTier === 'high'
-        ? 'Prediction is likely reliable. Still verify severe cases in field.'
+        ? uiT('msg_high_conf', 'Prediction is likely reliable. Still verify severe cases in field.')
         : confidenceTier === 'medium'
-            ? 'Useful signal, but cross-check symptoms and upload one more photo.'
-            : 'Model is uncertain. Treat this as review-needed before action.';
+            ? uiT('msg_med_conf', 'Useful signal, but cross-check symptoms and upload one more photo.')
+            : uiT('msg_low_conf', 'Model is uncertain. Treat this as review-needed before action.');
     const inferenceMethod = result.method ? String(result.method).replace(/_/g, ' ') : 'model inference';
     const qualityIssues = Array.isArray(image_quality?.issues) ? image_quality.issues : [];
-    const qualityLabel = qualityIssues.length === 0 ? 'Good image quality' : (qualityIssues.length <= 2 ? 'Fair image quality' : 'Poor image quality');
+    const qualityLabel = qualityIssues.length === 0
+        ? uiT('lbl_good_quality', 'Good image quality')
+        : (qualityIssues.length <= 2 ? uiT('lbl_fair_quality', 'Fair image quality') : uiT('lbl_poor_quality', 'Poor image quality'));
     const uncertainMode = Boolean(is_uncertain) || String(prediction || '').toLowerCase().startsWith('unknown');
 
     // Prepare top-3 predictions with bars and causal type
@@ -1219,12 +1256,12 @@ function createResultsHTML(result) {
     if (top3Source.length > 0) {
         top3HTML = `
             <div class="mt-3">
-                <h4 class="h6">Top-3 Differential Candidates</h4>
-                <div class="top3-list" role="list" aria-label="Top 3 predicted diseases">
+                <h4 class="h6">${escapeHtml(uiT('lbl_top3', 'Top-3 Differential Candidates'))}</h4>
+                <div class="top3-list" role="list" aria-label="${escapeHtml(uiT('lbl_top3', 'Top 3 predicted diseases'))}">
                     ${top3Source.map((p, idx) => {
             const rawName = (p.disease_info && p.disease_info.name)
                 ? p.disease_info.name
-                : (p.class || '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                : (p.display_name || (p.class || '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()));
             const pType = (p.disease_info && p.disease_info.problem_type) ? p.disease_info.problem_type : '';
             const pct = Math.round((p.confidence || 0) * 100);
             return `
@@ -1242,7 +1279,7 @@ function createResultsHTML(result) {
                 </div>
                 ${differential_note ? `
                     <div class="differential-box" role="note">
-                        <strong><i class="fas fa-balance-scale me-1" aria-hidden="true"></i>Look-alike comparison:</strong>
+                        <strong><i class="fas fa-balance-scale me-1" aria-hidden="true"></i>${escapeHtml(uiT('lbl_lookalike', 'Look-alike comparison:'))}</strong>
                         ${escapeHtml(differential_note.message)}
                         ${differential_note.clue ? `<div class="mt-1">${escapeHtml(differential_note.clue)}</div>` : ''}
                     </div>
@@ -1253,12 +1290,12 @@ function createResultsHTML(result) {
 
     // Uncertainty notice
     const uncertaintyHTML = is_uncertain
-        ? `<p class="text-warning small mb-2"><strong>Note:</strong> Model is uncertain. This may be unknown/out-of-distribution.</p>`
+        ? `<p class="text-warning small mb-2">${escapeHtml(uiT('lbl_uncertainty_note', 'Note: Model is uncertain. This may be unknown/out-of-distribution.'))}</p>`
         : '';
 
     // Determine status class
     const statusClass = is_healthy ? 'status-healthy' : 'status-diseased';
-    const statusText = is_healthy ? 'Healthy' : 'Diseased';
+    const statusText = is_healthy ? uiT('lbl_status_healthy', 'Healthy') : uiT('lbl_status_diseased', 'Diseased');
 
     // Create plant validation warnings
     let plantValidationHTML = '';
@@ -1267,8 +1304,8 @@ function createResultsHTML(result) {
         plantValidationHTML = `
             <div class="alert ${validationClass} alert-dismissible fade show mb-3">
                 <i class="fas fa-${plant_validation.is_correct ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
-                <strong>Plant Type Validation:</strong> ${escapeHtml(plant_validation.message)}
-                ${plant_validation.suggested_plant ? `<br><small>Suggested: <strong>${escapeHtml(plant_validation.suggested_plant)}</strong></small>` : ''}
+                <strong>${escapeHtml(uiT('lbl_plant_validation', 'Plant Type Validation:'))}</strong> ${escapeHtml(plant_validation.message)}
+                ${plant_validation.suggested_plant ? `<br><small>${escapeHtml(uiT('lbl_suggested', 'Suggested:'))} <strong>${escapeHtml(plant_validation.suggested_plant)}</strong></small>` : ''}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         `;
@@ -1278,23 +1315,24 @@ function createResultsHTML(result) {
         plantValidationHTML += `
             <div class="alert alert-warning alert-dismissible fade show mb-3">
                 <i class="fas fa-exclamation-triangle me-2"></i>
-                <strong>Plant Type Warning:</strong> ${escapeHtml(plant_type_warning)}
-                ${suggested_plant_type ? `<br><small>Suggested plant type: <strong>${escapeHtml(suggested_plant_type)}</strong></small>` : ''}
+                <strong>${escapeHtml(uiT('lbl_plant_warning', 'Plant Type Warning:'))}</strong> ${escapeHtml(plant_type_warning)}
+                ${suggested_plant_type ? `<br><small>${escapeHtml(uiT('lbl_suggested_plant', 'Suggested plant type:'))} <strong>${escapeHtml(suggested_plant_type)}</strong></small>` : ''}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         `;
     }
 
+    const notAvailText = uiT('lbl_not_available', 'Not available');
     // Get disease information with fallback
     const diseaseData = disease_info || {
-        name: predictionName,
-        description: 'Disease information not available.',
-        symptoms: ['Symptoms information not available'],
-        treatment: ['Treatment information not available'],
-        prevention: ['Prevention information not available']
+        name: rawDisplayTitle,
+        description: notAvailText,
+        symptoms: [notAvailText],
+        treatment: [notAvailText],
+        prevention: [notAvailText]
     };
 
-    const toListHTML = (items, emptyText = 'Not available') => {
+    const toListHTML = (items, emptyText = notAvailText) => {
         if (!Array.isArray(items) || items.length === 0) {
             return `<li class="text-muted">${escapeHtml(emptyText)}</li>`;
         }
@@ -1303,7 +1341,7 @@ function createResultsHTML(result) {
 
     const collapsibleListHTML = (items, itemClass, listId, initial = 4) => {
         if (!Array.isArray(items) || items.length === 0) {
-            return `<div class="${itemClass} text-muted">Not available</div>`;
+            return `<div class="${itemClass} text-muted">${escapeHtml(notAvailText)}</div>`;
         }
         const safeInitial = Math.max(1, initial);
         const visible = items.slice(0, safeInitial);
@@ -1315,7 +1353,7 @@ function createResultsHTML(result) {
                     ${hidden.map(item => `<div class="${itemClass}">${escapeHtml(item)}</div>`).join('')}
                 </div>
                 <button class="btn btn-sm btn-link px-0 show-more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#${listId}" aria-expanded="false" aria-controls="${listId}">
-                    Show more
+                    ${escapeHtml(uiT('btn_show_more', 'Show more'))}
                 </button>
             ` : ''}
         `;
@@ -1329,8 +1367,8 @@ function createResultsHTML(result) {
                         <span class="details-accordion-icon">
                             <i class="fas fa-notes-medical"></i>
                         </span>
-                        <span class="ms-2">More details</span>
-                        <span class="details-accordion-subtitle ms-2">(cause • spread • severity)</span>
+                        <span class="ms-2">${escapeHtml(uiT('lbl_more_details', 'More details'))}</span>
+                        <span class="details-accordion-subtitle ms-2">${escapeHtml(uiT('lbl_more_details_sub', '(cause • spread • severity)'))}</span>
                     </button>
                 </h2>
                 <div id="collapseMoreDetails" class="accordion-collapse collapse" aria-labelledby="headingMoreDetails" data-bs-parent="#detailsAccordion">
@@ -1338,31 +1376,31 @@ function createResultsHTML(result) {
                         <div class="row g-3">
                             <div class="col-lg-4">
                                 <div class="details-summary-card">
-                                    <div class="details-summary-title">Quick summary</div>
+                                    <div class="details-summary-title">${escapeHtml(uiT('lbl_quick_summary', 'Quick summary'))}</div>
                                     <div class="details-pills">
                                         <div class="details-pill">
-                                            <div class="details-pill-label">Crop</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.crop_type || 'Unknown')}</div>
+                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_crop', 'Crop'))}</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.crop_type || notAvailText)}</div>
                                         </div>
                                         <div class="details-pill">
-                                            <div class="details-pill-label">Causal agent</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.causal_agent || diseaseData.problem_type || 'Unknown')}</div>
+                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_causal_agent', 'Causal agent'))}</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.causal_agent || diseaseData.problem_type || notAvailText)}</div>
                                         </div>
                                         <div class="details-pill">
-                                            <div class="details-pill-label">Problem type</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.problem_type || 'Unknown')}</div>
+                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_problem_type', 'Problem type'))}</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.problem_type || notAvailText)}</div>
                                         </div>
                                         <div class="details-pill">
-                                            <div class="details-pill-label">Severity</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.severity || 'Unknown')}</div>
+                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_severity', 'Severity'))}</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.severity || notAvailText)}</div>
                                         </div>
                                         <div class="details-pill">
-                                            <div class="details-pill-label">Action urgency</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.urgency || 'Moderate')}</div>
+                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_action_urgency', 'Action urgency'))}</div>
+                                            <div class="details-pill-value">${escapeHtml(diseaseData.urgency || notAvailText)}</div>
                                         </div>
                                         <div class="details-pill">
-                                            <div class="details-pill-label">Affected parts</div>
-                                            <div class="details-pill-value">${escapeHtml(Array.isArray(diseaseData.affected_parts) ? diseaseData.affected_parts.join(', ') : 'Leaves')}</div>
+                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_affected_parts', 'Affected parts'))}</div>
+                                            <div class="details-pill-value">${escapeHtml(Array.isArray(diseaseData.affected_parts) ? diseaseData.affected_parts.join(', ') : notAvailText)}</div>
                                         </div>
                                     </div>
                                 </div>
@@ -1370,17 +1408,17 @@ function createResultsHTML(result) {
 
                             <div class="col-lg-8">
                                 <div class="details-section mb-3">
-                                    <div class="details-section-title"><i class="fas fa-search me-2" aria-hidden="true"></i>Key visual diagnostic clues</div>
-                                    <p class="details-section-text">${escapeHtml(diseaseData.differential_clues || 'Compare leaf spots, margins, and underside growth.')}</p>
+                                    <div class="details-section-title"><i class="fas fa-search me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_diag_clues', 'Key visual diagnostic clues'))}</div>
+                                    <p class="details-section-text">${escapeHtml(diseaseData.differential_clues || notAvailText)}</p>
                                 </div>
 
                                 <div class="details-section mb-3">
-                                    <div class="details-section-title"><i class="fas fa-share-alt me-2" aria-hidden="true"></i>How it can spread</div>
-                                    <p class="details-section-text">${escapeHtml(diseaseData.spread || 'Not available.')}</p>
+                                    <div class="details-section-title"><i class="fas fa-share-alt me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_spread', 'How it can spread'))}</div>
+                                    <p class="details-section-text">${escapeHtml(diseaseData.spread || notAvailText)}</p>
                                 </div>
 
                                 <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-cloud-sun-rain me-2" aria-hidden="true"></i>Favorable conditions</div>
+                                    <div class="details-section-title"><i class="fas fa-cloud-sun-rain me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_favorable', 'Favorable conditions'))}</div>
                                     <ul class="details-list">
                                         ${toListHTML(diseaseData.favorable_conditions)}
                                     </ul>
@@ -1389,7 +1427,7 @@ function createResultsHTML(result) {
 
                             <div class="col-lg-6">
                                 <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Cultural &amp; organic steps</div>
+                                    <div class="details-section-title"><i class="fas fa-seedling me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_organic', 'Cultural & organic steps'))}</div>
                                     <ul class="details-list">
                                         ${toListHTML(diseaseData.organic_management || diseaseData.quick_actions)}
                                     </ul>
@@ -1398,7 +1436,7 @@ function createResultsHTML(result) {
 
                             <div class="col-lg-6">
                                 <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-flask me-2" aria-hidden="true"></i>Targeted control</div>
+                                    <div class="details-section-title"><i class="fas fa-flask me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_treatment', 'Targeted control'))}</div>
                                     <ul class="details-list">
                                         ${toListHTML(diseaseData.targeted_control || diseaseData.treatment)}
                                     </ul>
@@ -1407,7 +1445,7 @@ function createResultsHTML(result) {
 
                             <div class="col-lg-6">
                                 <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-bolt me-2" aria-hidden="true"></i>Quick actions (what to do now)</div>
+                                    <div class="details-section-title"><i class="fas fa-bolt me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_quick_actions', 'Quick actions (what to do now)'))}</div>
                                     <ul class="details-list">
                                         ${toListHTML(diseaseData.quick_actions)}
                                     </ul>
@@ -1416,7 +1454,7 @@ function createResultsHTML(result) {
 
                             <div class="col-lg-6">
                                 <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-user-md me-2" aria-hidden="true"></i>When to seek expert help</div>
+                                    <div class="details-section-title"><i class="fas fa-user-md me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_when_help', 'When to seek expert help'))}</div>
                                     <ul class="details-list">
                                         ${toListHTML(diseaseData.when_to_seek_help)}
                                     </ul>
@@ -1425,7 +1463,7 @@ function createResultsHTML(result) {
 
                             <div class="col-12">
                                 <div class="details-section details-section-danger">
-                                    <div class="details-section-title"><i class="fas fa-ban me-2" aria-hidden="true"></i>Do not</div>
+                                    <div class="details-section-title"><i class="fas fa-ban me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_do_not', 'What NOT to do'))}</div>
                                     <ul class="details-list">
                                         ${toListHTML(diseaseData.do_not)}
                                     </ul>
@@ -1445,8 +1483,8 @@ function createResultsHTML(result) {
         if (issues.length > 0) {
             qualityHTML = `
                 <div class="alert alert-warning mt-2 mb-2">
-                    <strong>Image quality warning:</strong> ${issues.join(', ')}.
-                    Better lighting/focus can improve accuracy.
+                    <strong>${escapeHtml(uiT('lbl_quality_warning', 'Image quality warning:'))}</strong> ${escapeHtml(issues.join(', '))}.
+                    ${escapeHtml(uiT('msg_better_lighting', 'Better lighting/focus can improve accuracy.'))}
                 </div>
             `;
         }
@@ -1454,34 +1492,34 @@ function createResultsHTML(result) {
 
     const feedbackBar = `
         <div class="text-center mt-3" id="feedbackBar">
-            <span class="me-2">Was this prediction correct?</span>
+            <span class="me-2">${escapeHtml(uiT('lbl_feedback_prompt', 'Was this prediction correct?'))}</span>
             <button type="button" class="btn btn-sm btn-outline-success me-2 feedback-btn" data-correct="true" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
-                <i class="fas fa-thumbs-up me-1"></i>Yes
+                <i class="fas fa-thumbs-up me-1"></i>${escapeHtml(uiT('btn_yes', 'Yes'))}
             </button>
             <button type="button" class="btn btn-sm btn-outline-danger feedback-btn" data-correct="false" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
-                <i class="fas fa-thumbs-down me-1"></i>No
+                <i class="fas fa-thumbs-down me-1"></i>${escapeHtml(uiT('btn_no', 'No'))}
             </button>
         </div>
     `;
 
     const telemetryHTML = leaf_health_summary ? `
         <div class="mt-3">
-            <h4 class="h6">Visual Leaf &amp; Image Telemetry</h4>
+            <h4 class="h6">${escapeHtml(uiT('lbl_telemetry', 'Visual Leaf & Image Telemetry'))}</h4>
             <div class="telemetry-grid">
                 <div class="telemetry-card">
-                    <div class="telemetry-label">Green Foliage</div>
+                    <div class="telemetry-label">${escapeHtml(uiT('lbl_green_foliage', 'Green Foliage'))}</div>
                     <div class="telemetry-value">${escapeHtml(leaf_health_summary.green_foliage_percent)}%</div>
                 </div>
                 <div class="telemetry-card">
-                    <div class="telemetry-label">Visual Stress</div>
+                    <div class="telemetry-label">${escapeHtml(uiT('lbl_visual_stress', 'Visual Stress'))}</div>
                     <div class="telemetry-value">${escapeHtml(leaf_health_summary.stress_signal)}</div>
                 </div>
                 <div class="telemetry-card">
-                    <div class="telemetry-label">Sharpness</div>
+                    <div class="telemetry-label">${escapeHtml(uiT('lbl_sharpness', 'Sharpness'))}</div>
                     <div class="telemetry-value">${escapeHtml(leaf_health_summary.sharpness)}</div>
                 </div>
                 <div class="telemetry-card">
-                    <div class="telemetry-label">Lighting</div>
+                    <div class="telemetry-label">${escapeHtml(uiT('lbl_lighting', 'Lighting'))}</div>
                     <div class="telemetry-value">${escapeHtml(leaf_health_summary.lighting)} (${escapeHtml(leaf_health_summary.resolution)})</div>
                 </div>
             </div>
@@ -1489,10 +1527,10 @@ function createResultsHTML(result) {
     ` : '';
 
     const aiHelpHTML = (uncertainMode && (ai_help || ai_unknown_diagnosis)) ? `
-        <div class="progressive-section ai-help-panel" role="region" aria-label="Uncertainty guidance">
-            <h4 class="h6 fw-bold mb-2"><i class="fas fa-compass me-2" aria-hidden="true"></i>Recommended Follow-Up Steps</h4>
+        <div class="progressive-section ai-help-panel" role="region" aria-label="${escapeHtml(uiT('lbl_followup_steps', 'Uncertainty guidance'))}">
+            <h4 class="h6 fw-bold mb-2"><i class="fas fa-compass me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_followup_steps', 'Recommended Follow-Up Steps'))}</h4>
             ${ai_unknown_diagnosis && Array.isArray(ai_unknown_diagnosis.suspected_stress_pattern) ? `
-                <p class="small mb-2"><strong>Observed visual pattern:</strong> ${escapeHtml(ai_unknown_diagnosis.suspected_stress_pattern.join(', ').replace(/_/g, ' '))}</p>
+                <p class="small mb-2"><strong>${escapeHtml(uiT('lbl_observed_pattern', 'Observed visual pattern:'))}</strong> ${escapeHtml(ai_unknown_diagnosis.suspected_stress_pattern.join(', ').replace(/_/g, ' '))}</p>
             ` : ''}
             ${ai_help && Array.isArray(ai_help.quality_advice) && ai_help.quality_advice.length ? `
                 <ul class="mb-2">${ai_help.quality_advice.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
@@ -1504,13 +1542,13 @@ function createResultsHTML(result) {
     ` : '';
 
     const speechSummary = [
-        `Diagnosis: ${safePrediction.replace(/_/g, ' ')}.`,
-        `Status: ${statusText}. Confidence: ${confidencePercent} percent.`,
-        diseaseData.causal_agent ? `Causal agent: ${diseaseData.causal_agent}.` : '',
-        diseaseData.urgency ? `Urgency: ${diseaseData.urgency}.` : '',
+        `${uiT('lbl_diagnosis_spoken', 'Diagnosis:')} ${rawDisplayTitle}.`,
+        `${uiT('lbl_status', 'Status:')} ${statusText}. ${uiT('lbl_confidence', 'Confidence')}: ${confidencePercent} ${uiT('lbl_percent', 'percent')}.`,
+        diseaseData.causal_agent ? `${uiT('lbl_causal_agent', 'Causal agent')}: ${diseaseData.causal_agent}.` : '',
+        diseaseData.urgency ? `${uiT('lbl_urgency', 'Urgency')}: ${diseaseData.urgency}.` : '',
         diseaseData.description || '',
         Array.isArray(diseaseData.quick_actions) && diseaseData.quick_actions.length
-            ? `Quick action: ${diseaseData.quick_actions[0]}`
+            ? `${uiT('lbl_quick_action_spoken', 'Quick action:')} ${diseaseData.quick_actions[0]}`
             : ''
     ].filter(Boolean).join(' ');
 
@@ -1519,17 +1557,17 @@ function createResultsHTML(result) {
         ${qualityHTML}
         <div class="row">
             <div class="col-lg-5 mb-3 mb-lg-0">
-                <h4 class="h6 mb-3">Uploaded Image:</h4>
+                <h4 class="h6 mb-3">${escapeHtml(uiT('lbl_uploaded_image', 'Uploaded Image:'))}</h4>
                 <div class="uploaded-image-panel">
                     ${lastAnalyzedImageSrc ? `
-                        <img src="${lastAnalyzedImageSrc}" alt="Uploaded crop leaf: ${escapeHtml(lastAnalyzedImageName || 'leaf image')}" class="uploaded-analysis-image">
+                        <img src="${lastAnalyzedImageSrc}" alt="${escapeHtml(lastAnalyzedImageName || 'leaf image')}" class="uploaded-analysis-image">
                         <div class="uploaded-image-meta">
-                            <i class="fas fa-image me-1" aria-hidden="true"></i>${escapeHtml(lastAnalyzedImageName || 'Uploaded leaf image')}
+                            <i class="fas fa-image me-1" aria-hidden="true"></i>${escapeHtml(lastAnalyzedImageName || '')}
                         </div>
                     ` : `
                         <div class="uploaded-image-placeholder">
                             <i class="fas fa-image fa-2x mb-2" aria-hidden="true"></i>
-                            <div>No image preview available</div>
+                            <div>${escapeHtml(uiT('lbl_no_img_preview', 'No image preview available'))}</div>
                         </div>
                     `}
                 </div>
@@ -1537,34 +1575,34 @@ function createResultsHTML(result) {
             </div>
             <div class="col-lg-7">
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                    <h4 class="h6 mb-0">Prediction Summary:</h4>
+                    <h4 class="h6 mb-0">${escapeHtml(uiT('lbl_prediction_summary', 'Prediction Summary:'))}</h4>
                     <div class="d-flex flex-wrap gap-2">
-                        <button type="button" id="askAgriBotBtn" class="btn btn-sm btn-success" data-disease="${escapeHtml(safePrediction)}">
-                            <i class="fas fa-comments me-1" aria-hidden="true"></i>${escapeHtml(window.CropI18n ? window.CropI18n.t('btn_ask_bot', 'Ask AgriBot') : 'Ask AgriBot')}
+                        <button type="button" id="askAgriBotBtn" class="btn btn-sm btn-success" data-disease="${escapeHtml(safePrediction)}" data-display-name="${escapeHtml(rawDisplayTitle)}">
+                            <i class="fas fa-comments me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_ask_bot', 'Ask AgriBot'))}
                         </button>
                         <button type="button" id="readAloudBtn" class="btn btn-sm btn-outline-primary read-aloud-btn" data-speaking="false" data-summary="${escapeHtml(speechSummary)}" aria-pressed="false">
-                            <i class="fas fa-volume-up me-1" aria-hidden="true"></i>${escapeHtml(window.CropI18n ? window.CropI18n.t('btn_read_aloud', 'Read Aloud') : 'Read Aloud')}
+                            <i class="fas fa-volume-up me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_read_aloud', 'Read Aloud'))}
                         </button>
                     </div>
                 </div>
                 <div class="disease-info">
                     <div class="result-badges">
-                        <span class="result-badge ${confidenceBadgeClass}">${confidenceLabel}</span>
-                        <span class="result-badge">Method: ${escapeHtml(inferenceMethod)}</span>
-                        ${tta_applied ? '<span class="result-badge good">Multi-view TTA</span>' : ''}
-                        ${diseaseData.urgency ? `<span class="result-badge">Urgency: ${escapeHtml(diseaseData.urgency)}</span>` : ''}
+                        <span class="result-badge ${confidenceBadgeClass}">${escapeHtml(confidenceLabel)}</span>
+                        <span class="result-badge">${escapeHtml(uiT('lbl_method', 'Method:'))} ${escapeHtml(inferenceMethod)}</span>
+                        ${tta_applied ? `<span class="result-badge good">${escapeHtml(uiT('lbl_multi_view_tta', 'Multi-view TTA'))}</span>` : ''}
+                        ${diseaseData.urgency ? `<span class="result-badge">${escapeHtml(uiT('lbl_urgency', 'Urgency'))}: ${escapeHtml(diseaseData.urgency)}</span>` : ''}
                     </div>
                     <h4 class="h5 ${statusClass}">${predictionName}</h4>
-                    ${diseaseData.causal_agent ? `<p class="mb-1 small"><strong>Causal Agent:</strong> ${escapeHtml(diseaseData.causal_agent)}</p>` : ''}
-                    <p class="mb-2"><strong>Status:</strong> <span class="${statusClass}">${statusText}</span> &bull; <strong>Severity:</strong> ${escapeHtml(diseaseData.severity || 'Unknown')}</p>
-                    <p class="mb-2"><strong>Confidence:</strong> ${confidencePercent}%</p>
+                    ${diseaseData.causal_agent ? `<p class="mb-1 small"><strong>${escapeHtml(uiT('lbl_causal_agent', 'Causal Agent'))}:</strong> ${escapeHtml(diseaseData.causal_agent)}</p>` : ''}
+                    <p class="mb-2"><strong>${escapeHtml(uiT('lbl_status', 'Status:'))}</strong> <span class="${statusClass}">${escapeHtml(statusText)}</span> &bull; <strong>${escapeHtml(uiT('lbl_severity', 'Severity:'))}</strong> ${escapeHtml(diseaseData.severity || notAvailText)}</p>
+                    <p class="mb-2"><strong>${escapeHtml(uiT('lbl_confidence', 'Confidence'))}:</strong> ${confidencePercent}%</p>
                     ${uncertaintyHTML}
-                    <div class="confidence-bar" role="progressbar" aria-label="Prediction confidence" aria-valuenow="${confidencePercent}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="confidence-bar" role="progressbar" aria-label="${escapeHtml(uiT('lbl_confidence', 'Prediction confidence'))}" aria-valuenow="${confidencePercent}" aria-valuemin="0" aria-valuemax="100">
                         <div class="confidence-fill" style="width: ${confidencePercent}%"></div>
                     </div>
                     ${top3HTML}
                 </div>
-                <h4 class="h6 mt-3 mb-2">Description:</h4>
+                <h4 class="h6 mt-3 mb-2">${escapeHtml(uiT('lbl_description', 'Description:'))}</h4>
                 <p class="text-body-secondary">${escapeHtml(diseaseData.description)}</p>
             </div>
         </div>
@@ -1572,27 +1610,27 @@ function createResultsHTML(result) {
 
     const quickAction = Array.isArray(diseaseData.quick_actions) && diseaseData.quick_actions.length > 0
         ? diseaseData.quick_actions[0]
-        : 'Start with a clear close-up and confirm symptoms before treatment.';
+        : notAvailText;
 
     const careGuideHTML = `
         <div class="mt-1 care-guide-shell" id="careSection">
             <div class="quick-action-strip">
-                <strong><i class="fas fa-bolt me-1"></i>Quick action first:</strong> ${escapeHtml(quickAction)}
+                <strong><i class="fas fa-bolt me-1"></i>${escapeHtml(uiT('lbl_quick_action', 'Quick action first:'))}</strong> ${escapeHtml(quickAction)}
             </div>
             <ul class="nav nav-pills mb-3 sticky-result-tabs care-tabs" id="careTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="symptoms-tab" data-bs-toggle="tab" data-bs-target="#symptoms-pane" type="button" role="tab" aria-controls="symptoms-pane" aria-selected="true">
-                        <i class="fas fa-triangle-exclamation me-1"></i>Symptoms
+                        <i class="fas fa-triangle-exclamation me-1"></i>${escapeHtml(uiT('lbl_symptoms', 'Symptoms'))}
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="treatment-tab" data-bs-toggle="tab" data-bs-target="#treatment-pane" type="button" role="tab" aria-controls="treatment-pane" aria-selected="false">
-                        <i class="fas fa-syringe me-1"></i>Treatment
+                        <i class="fas fa-syringe me-1"></i>${escapeHtml(uiT('lbl_treatment', 'Treatment'))}
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="prevention-tab" data-bs-toggle="tab" data-bs-target="#prevention-pane" type="button" role="tab" aria-controls="prevention-pane" aria-selected="false">
-                        <i class="fas fa-shield-virus me-1"></i>Prevention
+                        <i class="fas fa-shield-virus me-1"></i>${escapeHtml(uiT('lbl_prevention', 'Prevention'))}
                     </button>
                 </li>
             </ul>
@@ -1640,7 +1678,7 @@ function createResultsHTML(result) {
         <div class="text-center mt-4">
             <button class="btn btn-outline-success" onclick="resetUpload()">
                 <i class="fas fa-plus me-2"></i>
-                Analyze Another Image
+                ${escapeHtml(uiT('btn_analyze_another', 'Analyze Another Image'))}
             </button>
         </div>
     `;
@@ -1648,18 +1686,18 @@ function createResultsHTML(result) {
     return `
         <div class="progressive-section">
             <div class="confidence-band confidence-${confidenceTier}">
-                <span class="confidence-pill">${confidenceLabel}</span>
-                <span class="confidence-meaning">${confidenceMeaning}</span>
+                <span class="confidence-pill">${escapeHtml(confidenceLabel)}</span>
+                <span class="confidence-meaning">${escapeHtml(confidenceMeaning)}</span>
             </div>
             <div class="quality-chip ${qualityIssues.length === 0 ? 'quality-good' : (qualityIssues.length <= 2 ? 'quality-fair' : 'quality-poor')}">
-                <i class="fas fa-camera me-1"></i>${qualityLabel}
+                <i class="fas fa-camera me-1"></i>${escapeHtml(qualityLabel)}
             </div>
         </div>
 
         ${uncertainMode ? `
             <div class="progressive-section uncertain-card">
-                <div class="uncertain-title"><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>Needs manual review</div>
-                <div class="uncertain-text">Model confidence is low/uncertain. Upload 1-2 clearer images and verify before treatment decisions.</div>
+                <div class="uncertain-title"><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_manual_review', 'Needs manual review'))}</div>
+                <div class="uncertain-text">${escapeHtml(uiT('msg_manual_review', 'Model confidence is low/uncertain. Upload 1-2 clearer images and verify before treatment decisions.'))}</div>
             </div>
         ` : ''}
 
@@ -1671,10 +1709,10 @@ function createResultsHTML(result) {
 
         <div class="progressive-section d-flex flex-wrap gap-2 mt-3">
             <button class="btn btn-sm btn-outline-success" type="button" onclick="openMoreDetails()">
-                <i class="fas fa-list-ul me-1"></i>Open details
+                <i class="fas fa-list-ul me-1"></i>${escapeHtml(uiT('btn_open_details', 'Open details'))}
             </button>
             <button class="btn btn-sm btn-outline-secondary" type="button" onclick="jumpToCareSection()">
-                <i class="fas fa-stethoscope me-1"></i>Open care guide
+                <i class="fas fa-stethoscope me-1"></i>${escapeHtml(uiT('btn_open_care', 'Open care guide'))}
             </button>
         </div>
 
@@ -1684,7 +1722,7 @@ function createResultsHTML(result) {
             <div class="accordion-item">
                 <h2 class="accordion-header" id="headingCareGuide">
                     <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCareGuide" aria-expanded="false" aria-controls="collapseCareGuide">
-                        <i class="fas fa-notes-medical me-2"></i>Care Guide
+                        <i class="fas fa-notes-medical me-2"></i>${escapeHtml(uiT('lbl_care_guide', 'Care Guide'))}
                     </button>
                 </h2>
                 <div id="collapseCareGuide" class="accordion-collapse collapse" aria-labelledby="headingCareGuide" data-bs-parent="#compactCareAccordion">
@@ -1697,14 +1735,14 @@ function createResultsHTML(result) {
 
         <div class="progressive-section mt-2">
             <div class="trust-note">
-                <i class="fas fa-circle-info me-1"></i>AI assist only; confirm severe cases with a local agronomist.
+                <i class="fas fa-circle-info me-1"></i>${escapeHtml(diseaseData.note || '')}
             </div>
             ${nextStepsHTML}
         </div>
 
         <div class="mobile-sticky-cta">
             <button class="btn btn-success w-100" onclick="resetUpload()">
-                <i class="fas fa-plus me-2"></i>Analyze Another Image
+                <i class="fas fa-plus me-2"></i>${escapeHtml(uiT('btn_analyze_another', 'Analyze Another Image'))}
             </button>
         </div>
     `;
@@ -1970,14 +2008,55 @@ function setupLanguageControls() {
     if (!window.CropI18n) return;
     const saved = window.CropI18n.getCurrentLanguage();
     window.CropI18n.applyLanguage(saved);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.getVoices(); } catch (_) {}
+    }
 
     const langSelect = document.getElementById('languageSelector');
     if (langSelect) {
         langSelect.value = saved;
-        langSelect.addEventListener('change', (e) => {
+        langSelect.addEventListener('change', async (e) => {
             const nextLang = e.target.value || 'en';
             window.CropI18n.applyLanguage(nextLang);
             stopSpeechSummary();
+
+            // Refresh crop filter options & library cards in chosen language
+            const cropSelect = document.getElementById('dbCropSelect');
+            if (cropSelect) {
+                Array.from(cropSelect.options).forEach((opt) => {
+                    if (opt.value) {
+                        opt.textContent = window.CropI18n.translateCropName(opt.value, nextLang);
+                    }
+                });
+            }
+            const dbInput = document.getElementById('dbSearchInput');
+            searchDiseaseLibrary(dbInput ? dbInput.value.trim() : '', cropSelect ? cropSelect.value : '');
+
+            // Live re-render active prediction card in chosen language
+            const resultsDiv = document.getElementById('results');
+            const predictionResult = document.getElementById('predictionResult');
+            if (lastPredictionResult && resultsDiv && predictionResult && !resultsDiv.classList.contains('d-none')) {
+                try {
+                    const resp = await fetch('/api/localize_prediction', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ result: lastPredictionResult, language: nextLang })
+                    });
+                    const data = await resp.json();
+                    if (resp.ok && data.success && data.result) {
+                        lastPredictionResult = data.result;
+                        predictionResult.innerHTML = createResultsHTML(lastPredictionResult);
+                        revealProgressiveSections(predictionResult);
+                    } else {
+                        predictionResult.innerHTML = createResultsHTML(lastPredictionResult);
+                        revealProgressiveSections(predictionResult);
+                    }
+                } catch (_err) {
+                    predictionResult.innerHTML = createResultsHTML(lastPredictionResult);
+                    revealProgressiveSections(predictionResult);
+                }
+            }
+
             // Refresh AgriBot greeting in chosen language
             sendAgriBotMessage('', true);
         });
@@ -2092,9 +2171,11 @@ async function searchDiseaseLibrary(query = '', crop = '') {
     if (!grid) return;
 
     try {
+        const activeLang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
         const params = new URLSearchParams();
         if (query) params.set('q', query);
         if (crop) params.set('crop', crop);
+        params.set('language', activeLang);
         params.set('limit', '12');
 
         const resp = await fetch(`/api/diseases/search?${params.toString()}`);
@@ -2102,22 +2183,24 @@ async function searchDiseaseLibrary(query = '', crop = '') {
         if (!resp.ok || !data.success) return;
 
         if (cropSelect && cropSelect.options.length <= 1 && Array.isArray(data.crops)) {
-            const lang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
             data.crops.forEach(c => {
                 const opt = document.createElement('option');
                 opt.value = c;
-                opt.textContent = window.CropI18n ? window.CropI18n.translateCropName(c, lang) : c;
+                opt.textContent = window.CropI18n ? window.CropI18n.translateCropName(c, activeLang) : c;
                 cropSelect.appendChild(opt);
             });
         }
 
         if (meta) {
-            meta.textContent = `Showing ${data.count} of ${data.total_database_diseases} disease guides (${(data.trained_crops || []).length} crops supported by AI leaf scanner).`;
+            meta.textContent = uiT('db_meta_fmt', 'Showing {count} of {total} disease guides ({crops} crops supported by AI leaf scanner).')
+                .replace('{count}', data.count)
+                .replace('{total}', data.total_database_diseases)
+                .replace('{crops}', (data.trained_crops || []).length);
         }
 
         const items = Array.isArray(data.results) ? data.results : [];
         if (items.length === 0) {
-            grid.innerHTML = `<div class="col-12"><div class="alert alert-light border">No matching diseases found. Try another keyword like "rust", "blight", "mango", or "rice".</div></div>`;
+            grid.innerHTML = `<div class="col-12"><div class="alert alert-light border">${escapeHtml(uiT('db_no_matches', 'No matching diseases found. Try another keyword like "rust", "blight", "mango", or "rice".'))}</div></div>`;
             return;
         }
 
@@ -2134,9 +2217,9 @@ async function searchDiseaseLibrary(query = '', crop = '') {
                             </div>
                             <h3 class="h6 mb-1">${escapeHtml(item.name || item.key)}</h3>
                             <p class="small text-body-secondary mb-2">${escapeHtml(item.description || '')}</p>
-                            ${symp ? `<p class="small mb-2"><strong>Symptom:</strong> ${escapeHtml(symp)}</p>` : ''}
+                            ${symp ? `<p class="small mb-2"><strong>${escapeHtml(uiT('db_symptom_prefix', 'Symptom:'))}</strong> ${escapeHtml(symp)}</p>` : ''}
                             <button type="button" class="btn btn-sm btn-outline-success mt-auto db-ask-btn" data-disease-name="${escapeHtml(item.name || item.key)}">
-                                <i class="fas fa-comments me-1" aria-hidden="true"></i>Ask AgriBot
+                                <i class="fas fa-comments me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_ask_bot', 'Ask AgriBot'))}
                             </button>
                         </div>
                     </div>
