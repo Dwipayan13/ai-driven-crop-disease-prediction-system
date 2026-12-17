@@ -217,8 +217,8 @@ def prepare_data_generators(use_mobilenet=False):
     if len(subdirs) == 0:
         raise ValueError(f"No class directories found in {data_dir}")
 
-    # Keep only classes that map to app labels to avoid noisy/accidental folders
-    valid_classes = sorted([c for c in subdirs if c in CLASS_NAME_MAPPING])
+    # Keep classes in CLASS_NAME_MAPPING or canonical <Crop>___<Condition> folders
+    valid_classes = sorted([c for c in subdirs if (c in CLASS_NAME_MAPPING or '___' in c)])
     ignored_classes = sorted([c for c in subdirs if c not in CLASS_NAME_MAPPING])
 
     if len(valid_classes) == 0:
@@ -329,7 +329,8 @@ def compute_class_weights(train_generator):
     class_weights = {}
     for class_idx, count in enumerate(class_counts):
         if count > 0:
-            class_weights[class_idx] = float(total_samples / (num_classes * count))
+            raw_w = float(total_samples / (num_classes * count))
+            class_weights[class_idx] = float(max(0.25, min(4.0, raw_w)))
         else:
             class_weights[class_idx] = 1.0
 
@@ -416,6 +417,7 @@ def train_model():
             pass
 
     skip_stage1 = bool(CONFIG.get('fine_tune_only', False))
+    expanded_from_checkpoint = False
     if (CONFIG['resume_if_available'] or skip_stage1) and os.path.exists(CONFIG['model_save_path']):
         try:
             last_epoch = -1
@@ -430,16 +432,63 @@ def train_model():
                             except ValueError:
                                 continue
 
-            if skip_stage1 or (last_epoch >= 0 and last_epoch < CONFIG['epochs']):
+            old_model = tf.keras.models.load_model(
+                CONFIG['model_save_path'],
+                custom_objects={'TopKCategoricalAccuracy': TopKCategoricalAccuracy}
+            )
+            old_num_classes = int(old_model.output_shape[-1])
+
+            if old_num_classes != num_classes:
+                # Expand existing trained backbone & dense head to support new crop/disease classes.
+                pre_expand_backup = CONFIG['model_save_path'].replace('.h5', '.pre_expand.h5')
+                if not os.path.exists(pre_expand_backup):
+                    shutil.copy2(CONFIG['model_save_path'], pre_expand_backup)
+                    print(f"   Saved pre-expansion checkpoint backup: {pre_expand_backup}")
+
+                old_class_names = []
+                if os.path.exists(CONFIG['class_names_path']):
+                    with open(CONFIG['class_names_path'], 'r', encoding='utf-8') as cf:
+                        old_info = json.load(cf) or {}
+                        old_class_names = old_info.get('dataset_class_names') or []
+
+                print(f"   Expanding trained {old_num_classes}-class model -> {num_classes} classes (transferring learned backbone & matching head weights)...")
+                base_backbone = next((l for l in old_model.layers if hasattr(l, 'layers') and len(l.layers) > 0), old_model.layers[0])
+                base_backbone.trainable = False
+
+                new_head = layers.Dense(num_classes, activation='softmax', name='predictions')
+                model = models.Sequential(old_model.layers[:-1] + [new_head])
+                model(tf.zeros((1, *CONFIG['image_size'], 3), dtype=tf.float32))
+
+                old_w, old_b = old_model.layers[-1].get_weights()
+                new_w, new_b = new_head.get_weights()
+                old_idx_map = {name: i for i, name in enumerate(old_class_names)}
+                transferred = 0
+                for new_idx, ds_name in enumerate(dataset_class_names):
+                    old_idx = old_idx_map.get(ds_name)
+                    if old_idx is not None and old_idx < old_w.shape[1]:
+                        new_w[:, new_idx] = old_w[:, old_idx]
+                        new_b[new_idx] = old_b[old_idx]
+                        transferred += 1
+                new_head.set_weights([new_w, new_b])
+                print(f"   Transferred classifier weights for {transferred}/{old_num_classes} existing classes.")
+
+                model.compile(
+                    optimizer=optimizer,
+                    loss=tf.keras.losses.CategoricalCrossentropy(label_smoothing=0.05),
+                    metrics=['accuracy', TopKCategoricalAccuracy(k=3, name='top_3_accuracy')]
+                )
+                loaded_from_checkpoint = True
+                expanded_from_checkpoint = True
+                best_known_val_acc = 0.0
+                initial_epoch_stage1 = 0
+                skip_stage1 = False
+            elif skip_stage1 or (last_epoch >= 0 and last_epoch < CONFIG['epochs']):
                 backup_path = CONFIG['model_save_path'].replace('.h5', '.backup.h5')
                 if not os.path.exists(backup_path):
                     shutil.copy2(CONFIG['model_save_path'], backup_path)
                     print(f"   Created safety backup: {backup_path}")
                 print(f"   Loading existing checkpoint: {CONFIG['model_save_path']} (best val_acc={best_known_val_acc:.4f})")
-                model = tf.keras.models.load_model(
-                    CONFIG['model_save_path'],
-                    custom_objects={'TopKCategoricalAccuracy': TopKCategoricalAccuracy}
-                )
+                model = old_model
                 model.compile(
                     optimizer=optimizer,
                     loss=tf.keras.losses.CategoricalCrossentropy(label_smoothing=0.05),
@@ -562,8 +611,9 @@ def train_model():
     base_model = next((l for l in model.layers if hasattr(l, 'layers') and len(l.layers) > 0), model.layers[0])
     base_model.trainable = True
     freeze_until = max(0, len(base_model.layers) - CONFIG['fine_tune_at'])
-    for layer in base_model.layers[:freeze_until]:
-        layer.trainable = False
+    for i, layer in enumerate(base_model.layers):
+        if i < freeze_until or isinstance(layer, layers.BatchNormalization):
+            layer.trainable = False
 
     model.compile(
         optimizer=Adam(learning_rate=CONFIG['fine_tune_learning_rate'], clipnorm=1.0),

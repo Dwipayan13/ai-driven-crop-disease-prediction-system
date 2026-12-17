@@ -17,6 +17,7 @@ data/*.jsonl
 # Local runtime SQLite DB & model backups
 plant_diseases.db
 models/*.backup.h5
+models/*.pre_expand.h5
 
 # IDE, OS, and logs
 .vscode/

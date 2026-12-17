@@ -14,6 +14,7 @@ let selectedImageName = 'uploaded-image.jpg';
 let isPredicting = false;
 let lastAnalyzedImageSrc = '';
 let lastAnalyzedImageName = '';
+let lastPredictionContext = null;
 let loadingShowTimer = null;
 let loadingRevealTimer = null;
 let resultsShowTimer = null;
@@ -62,8 +63,11 @@ function restorePreviewAfterError() {
 }
 
 function initializeApp() {
-    // Initialize accessibility display preferences
+    // Initialize accessibility display preferences & language
     setupAccessibilityControls();
+    setupLanguageControls();
+    setupAgriBot();
+    setupDiseaseLibrary();
 
     // Set up event listeners
     setupEventListeners();
@@ -151,6 +155,9 @@ function toggleSpeechSummary(summaryText) {
     stopSpeechSummary();
     try {
         const utterance = new SpeechSynthesisUtterance(summaryText);
+        if (window.CropI18n && typeof window.CropI18n.getSpeechLocale === 'function') {
+            utterance.lang = window.CropI18n.getSpeechLocale();
+        }
         utterance.rate = 0.96;
         utterance.onend = () => stopSpeechSummary();
         utterance.onerror = () => stopSpeechSummary();
@@ -757,6 +764,14 @@ function displayImagePreview(file) {
 }
 
 function resetUpload() {
+    lastPredictionContext = {
+        predicted_class: result.prediction || null,
+        confidence: result.confidence || 0,
+        is_uncertain: Boolean(result.is_uncertain),
+        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
+        health_indicators: result.real_time_analysis?.health_indicators || {}
+    };
+
     clearPendingUiTimers();
     stopSpeechSummary();
     const imagePreview = document.getElementById('imagePreview');
@@ -939,6 +954,14 @@ async function handlePrediction() {
 }
 
 function showLoading() {
+    lastPredictionContext = {
+        predicted_class: result.prediction || null,
+        confidence: result.confidence || 0,
+        is_uncertain: Boolean(result.is_uncertain),
+        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
+        health_indicators: result.real_time_analysis?.health_indicators || {}
+    };
+
     clearPendingUiTimers();
     const loading = document.getElementById('loading');
     const imagePreview = document.getElementById('imagePreview');
@@ -1002,6 +1025,14 @@ function hideLoading() {
 }
 
 function displayResults(result) {
+    lastPredictionContext = {
+        predicted_class: result.prediction || null,
+        confidence: result.confidence || 0,
+        is_uncertain: Boolean(result.is_uncertain),
+        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
+        health_indicators: result.real_time_analysis?.health_indicators || {}
+    };
+
     clearPendingUiTimers();
     const resultsDiv = document.getElementById('results');
     const predictionResult = document.getElementById('predictionResult');
@@ -1097,6 +1128,14 @@ function displayResults(result) {
 }
 
 function displayInvalidImageCard(result) {
+    lastPredictionContext = {
+        predicted_class: result.prediction || null,
+        confidence: result.confidence || 0,
+        is_uncertain: Boolean(result.is_uncertain),
+        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
+        health_indicators: result.real_time_analysis?.health_indicators || {}
+    };
+
     clearPendingUiTimers();
     const resultsDiv = document.getElementById('results');
     const predictionResult = document.getElementById('predictionResult');
@@ -1522,9 +1561,14 @@ function createResultsHTML(result) {
             <div class="col-lg-7">
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <h4 class="h6 mb-0">Prediction Summary:</h4>
-                    <button type="button" id="readAloudBtn" class="btn btn-sm btn-outline-primary read-aloud-btn" data-speaking="false" data-summary="${escapeHtml(speechSummary)}" aria-pressed="false">
-                        <i class="fas fa-volume-up me-1" aria-hidden="true"></i>Read Aloud
-                    </button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" id="askAgriBotBtn" class="btn btn-sm btn-success" data-disease="${escapeHtml(safePrediction)}">
+                            <i class="fas fa-comments me-1" aria-hidden="true"></i>${escapeHtml(window.CropI18n ? window.CropI18n.t('btn_ask_bot', 'Ask AgriBot') : 'Ask AgriBot')}
+                        </button>
+                        <button type="button" id="readAloudBtn" class="btn btn-sm btn-outline-primary read-aloud-btn" data-speaking="false" data-summary="${escapeHtml(speechSummary)}" aria-pressed="false">
+                            <i class="fas fa-volume-up me-1" aria-hidden="true"></i>${escapeHtml(window.CropI18n ? window.CropI18n.t('btn_read_aloud', 'Read Aloud') : 'Read Aloud')}
+                        </button>
+                    </div>
                 </div>
                 <div class="disease-info">
                     <div class="result-badges">
@@ -1944,4 +1988,217 @@ document.addEventListener('keydown', function (e) {
         handlePrediction();
     }
 });
+
+function setupLanguageControls() {
+    if (!window.CropI18n) return;
+    const saved = window.CropI18n.getCurrentLanguage();
+    window.CropI18n.applyLanguage(saved);
+
+    const langSelect = document.getElementById('languageSelector');
+    if (langSelect) {
+        langSelect.value = saved;
+        langSelect.addEventListener('change', (e) => {
+            const nextLang = e.target.value || 'en';
+            window.CropI18n.applyLanguage(nextLang);
+            stopSpeechSummary();
+            // Refresh AgriBot greeting in chosen language
+            sendAgriBotMessage('', true);
+        });
+    }
+}
+
+function formatBotMarkdown(text) {
+    const escaped = escapeHtml(text || '');
+    return escaped
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/\n- /g, '<br>&bull; ')
+        .replace(/\n/g, '<br>');
+}
+
+function appendChatMessage(role, text) {
+    const container = document.getElementById('chatMessages');
+    if (!container) return;
+    const div = document.createElement('div');
+    div.className = `chat-msg ${role === 'user' ? 'chat-bubble-user' : 'chat-bubble-bot'}`;
+    const author = role === 'user' ? 'You' : 'AgriBot AI';
+    const icon = role === 'user' ? 'fa-user' : 'fa-robot';
+    div.innerHTML = `
+        <div class="chat-author"><i class="fas ${icon} me-1" aria-hidden="true"></i>${escapeHtml(author)}</div>
+        <div class="chat-body">${role === 'user' ? escapeHtml(text) : formatBotMarkdown(text)}</div>
+    `;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+function renderChatSuggestions(suggestions) {
+    const box = document.getElementById('chatSuggestions');
+    if (!box || !Array.isArray(suggestions) || suggestions.length === 0) return;
+    box.innerHTML = suggestions.map(q =>
+        `<button type="button" class="btn btn-sm btn-outline-success chat-chip">${escapeHtml(q)}</button>`
+    ).join('');
+}
+
+async function sendAgriBotMessage(messageText, silentEmpty = false) {
+    const lang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
+    const trimmed = String(messageText || '').trim();
+    if (!silentEmpty && !trimmed) return;
+    if (!silentEmpty) {
+        appendChatMessage('user', trimmed);
+    }
+
+    try {
+        const resp = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                message: trimmed,
+                language: lang,
+                context: lastPredictionContext || {}
+            })
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+            appendChatMessage('bot', data.reply);
+            if (Array.isArray(data.suggested_followups)) {
+                renderChatSuggestions(data.suggested_followups);
+            }
+        } else {
+            appendChatMessage('bot', data.error || 'Unable to generate response right now.');
+        }
+    } catch (_err) {
+        appendChatMessage('bot', 'Network error contacting AgriBot.');
+    }
+}
+
+function setupAgriBot() {
+    const form = document.getElementById('chatForm');
+    const input = document.getElementById('chatInput');
+    const suggestionsBox = document.getElementById('chatSuggestions');
+
+    if (form && input) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const q = input.value.trim();
+            if (!q) return;
+            input.value = '';
+            sendAgriBotMessage(q, false);
+        });
+    }
+
+    if (suggestionsBox) {
+        suggestionsBox.addEventListener('click', (e) => {
+            const chip = e.target.closest('.chat-chip');
+            if (!chip) return;
+            sendAgriBotMessage(chip.textContent.trim(), false);
+        });
+    }
+
+    // Delegate click on "Ask AgriBot" inside prediction results
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('#askAgriBotBtn');
+        if (!btn) return;
+        const assistant = document.getElementById('assistant');
+        if (assistant) assistant.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const diseaseKey = btn.getAttribute('data-disease') || '';
+        const prompt = diseaseKey && diseaseKey !== 'Unknown___Needs_Review'
+            ? `Tell me about ${diseaseKey.replace(/___/g, ' ').replace(/_/g, ' ')} treatment and prevention`
+            : 'Explain my scanned leaf confidence and what to do next';
+        sendAgriBotMessage(prompt, false);
+    });
+}
+
+async function searchDiseaseLibrary(query = '', crop = '') {
+    const grid = document.getElementById('dbResultsGrid');
+    const meta = document.getElementById('dbResultsMeta');
+    const cropSelect = document.getElementById('dbCropSelect');
+    if (!grid) return;
+
+    try {
+        const params = new URLSearchParams();
+        if (query) params.set('q', query);
+        if (crop) params.set('crop', crop);
+        params.set('limit', '12');
+
+        const resp = await fetch(`/api/diseases/search?${params.toString()}`);
+        const data = await resp.json();
+        if (!resp.ok || !data.success) return;
+
+        if (cropSelect && cropSelect.options.length <= 1 && Array.isArray(data.crops)) {
+            const lang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
+            data.crops.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = window.CropI18n ? window.CropI18n.translateCropName(c, lang) : c;
+                cropSelect.appendChild(opt);
+            });
+        }
+
+        if (meta) {
+            meta.textContent = `Showing ${data.count} of ${data.total_database_diseases} disease guides (${(data.trained_crops || []).length} crops supported by AI leaf scanner).`;
+        }
+
+        const items = Array.isArray(data.results) ? data.results : [];
+        if (items.length === 0) {
+            grid.innerHTML = `<div class="col-12"><div class="alert alert-light border">No matching diseases found. Try another keyword like "rust", "blight", "mango", or "rice".</div></div>`;
+            return;
+        }
+
+        grid.innerHTML = items.map(item => {
+            const cropLabel = item.crop_type || 'Crop';
+            const symp = Array.isArray(item.symptoms) && item.symptoms.length ? item.symptoms[0] : '';
+            return `
+                <div class="col-md-6 col-lg-4">
+                    <div class="card db-card">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">${escapeHtml(cropLabel)}</span>
+                                <span class="badge bg-light text-dark border">${escapeHtml(item.problem_type || 'Guide')}</span>
+                            </div>
+                            <h3 class="h6 mb-1">${escapeHtml(item.name || item.key)}</h3>
+                            <p class="small text-body-secondary mb-2">${escapeHtml(item.description || '')}</p>
+                            ${symp ? `<p class="small mb-2"><strong>Symptom:</strong> ${escapeHtml(symp)}</p>` : ''}
+                            <button type="button" class="btn btn-sm btn-outline-success mt-auto db-ask-btn" data-disease-name="${escapeHtml(item.name || item.key)}">
+                                <i class="fas fa-comments me-1" aria-hidden="true"></i>Ask AgriBot
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (_err) {
+        if (meta) meta.textContent = 'Could not load disease library.';
+    }
+}
+
+function setupDiseaseLibrary() {
+    const form = document.getElementById('dbSearchForm');
+    const input = document.getElementById('dbSearchInput');
+    const cropSelect = document.getElementById('dbCropSelect');
+    const grid = document.getElementById('dbResultsGrid');
+
+    if (form) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            searchDiseaseLibrary(input ? input.value.trim() : '', cropSelect ? cropSelect.value : '');
+        });
+    }
+    if (cropSelect) {
+        cropSelect.addEventListener('change', () => {
+            searchDiseaseLibrary(input ? input.value.trim() : '', cropSelect.value);
+        });
+    }
+    if (grid) {
+        grid.addEventListener('click', (e) => {
+            const btn = e.target.closest('.db-ask-btn');
+            if (!btn) return;
+            const dname = btn.getAttribute('data-disease-name') || '';
+            const assistant = document.getElementById('assistant');
+            if (assistant) assistant.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            sendAgriBotMessage(dname, false);
+        });
+    }
+    searchDiseaseLibrary('', '');
+}
+
 

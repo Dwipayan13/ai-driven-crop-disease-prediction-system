@@ -22,6 +22,7 @@ data/*.jsonl
 # Local runtime DB and model backups
 plant_diseases.db
 models/*.backup.h5
+models/*.pre_expand.h5
 
 # OS & log clutter
 *.log

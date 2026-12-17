@@ -16,7 +16,7 @@
         <div class="container">
             <a class="navbar-brand" href="#home">
                 <i class="fas fa-seedling me-2" aria-hidden="true"></i>
-                AI Crop Disease Predictor
+                <span data-i18n="brand">AI Crop Disease Predictor</span>
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation menu">
                 <span class="navbar-toggler-icon"></span>
@@ -24,20 +24,37 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
                     <li class="nav-item">
-                        <a class="nav-link" href="#home">Home</a>
+                        <a class="nav-link" href="#home" data-i18n="nav_home">Home</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#predict">Predict</a>
+                        <a class="nav-link" href="#predict" data-i18n="nav_predict">Predict</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#about">About</a>
+                        <a class="nav-link" href="#assistant" data-i18n="nav_assistant">AgriBot AI</a>
                     </li>
-                    <li class="nav-item d-flex align-items-center gap-2 ms-lg-3 mt-2 mt-lg-0" role="group" aria-label="Accessibility display options">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#library" data-i18n="nav_library">Database</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#about" data-i18n="nav_about">About</a>
+                    </li>
+                    <li class="nav-item d-flex flex-wrap align-items-center gap-2 ms-lg-3 mt-2 mt-lg-0" role="group" aria-label="Language and accessibility display options">
+                        <label for="languageSelector" class="visually-hidden">Language</label>
+                        <select id="languageSelector" class="form-select form-select-sm lang-select" aria-label="Select website language">
+                            <option value="en">English</option>
+                            <option value="hi">हिन्दी (Hindi)</option>
+                            <option value="bn">বাংলা (Bengali)</option>
+                            <option value="es">Español</option>
+                            <option value="fr">Français</option>
+                            <option value="ta">தமிழ் (Tamil)</option>
+                            <option value="te">తెలుగు (Telugu)</option>
+                            <option value="mr">मराठी (Marathi)</option>
+                        </select>
                         <button type="button" id="toggleContrastBtn" class="btn btn-sm btn-outline-light a11y-toggle-btn" aria-pressed="false" title="Toggle high contrast mode">
-                            <i class="fas fa-adjust me-1" aria-hidden="true"></i>High Contrast
+                            <i class="fas fa-adjust me-1" aria-hidden="true"></i><span data-i18n="btn_contrast">High Contrast</span>
                         </button>
                         <button type="button" id="toggleLargeTextBtn" class="btn btn-sm btn-outline-light a11y-toggle-btn" aria-pressed="false" title="Toggle larger readable text">
-                            <i class="fas fa-text-height me-1" aria-hidden="true"></i>Larger Text
+                            <i class="fas fa-text-height me-1" aria-hidden="true"></i><span data-i18n="btn_large_text">Larger Text</span>
                         </button>
                     </li>
                 </ul>
@@ -51,15 +68,15 @@
         <div class="container">
             <div class="row align-items-center min-vh-100">
                 <div class="col-lg-6">
-                    <h1 id="heroHeading" class="display-4 fw-bold text-white mb-4">
+                    <h1 id="heroHeading" class="display-4 fw-bold text-white mb-4" data-i18n="hero_title">
                         AI-Powered Crop Disease Detection
                     </h1>
-                    <p class="lead text-white mb-4">
-                        Upload a photo of your crop and get instant AI-powered disease diagnosis with detailed pathogen, severity, and treatment guidance.
+                    <p class="lead text-white mb-4" data-i18n="hero_subtitle">
+                        Upload a photo of your crop and get instant AI-powered disease diagnosis with detailed pathogen, severity, multilingual guidance, and offline AgriBot Q&amp;A.
                     </p>
                     <a href="#predict" class="btn btn-light btn-lg">
                         <i class="fas fa-camera me-2" aria-hidden="true"></i>
-                        Start Prediction
+                        <span data-i18n="hero_cta">Start Prediction</span>
                     </a>
                 </div>
                 <div class="col-lg-6">
@@ -80,23 +97,23 @@
                         <div class="card-header bg-success text-white text-center">
                             <h2 id="predictHeading" class="h3 mb-0">
                                 <i class="fas fa-microscope me-2" aria-hidden="true"></i>
-                                Crop Disease Prediction
+                                <span data-i18n="predict_heading">Crop Disease Prediction</span>
                             </h2>
-                            <p class="predict-subtitle mb-0 mt-2">Upload a clear leaf image and get detailed diagnosis and actionable care in seconds</p>
+                            <p class="predict-subtitle mb-0 mt-2" data-i18n="predict_subtitle">Upload a clear leaf image and get detailed diagnosis and actionable care in seconds</p>
                             <div class="predict-steps mt-3" aria-label="Workflow steps">
-                                <span class="predict-step"><i class="fas fa-image me-1" aria-hidden="true"></i>1. Upload</span>
-                                <span class="predict-step"><i class="fas fa-brain me-1" aria-hidden="true"></i>2. Analyze</span>
-                                <span class="predict-step"><i class="fas fa-notes-medical me-1" aria-hidden="true"></i>3. Take Action</span>
+                                <span class="predict-step"><i class="fas fa-image me-1" aria-hidden="true"></i><span data-i18n="step_upload">1. Upload</span></span>
+                                <span class="predict-step"><i class="fas fa-brain me-1" aria-hidden="true"></i><span data-i18n="step_analyze">2. Analyze</span></span>
+                                <span class="predict-step"><i class="fas fa-notes-medical me-1" aria-hidden="true"></i><span data-i18n="step_act">3. Take Action</span></span>
                             </div>
                         </div>
                         <div class="card-body p-4">
                             <!-- Input Mode Selection -->
                             <div class="d-flex justify-content-center gap-3 mb-4" id="inputModeSelection" role="group" aria-label="Image input method">
                                 <button type="button" class="btn btn-success" id="btnModeUpload" aria-pressed="true">
-                                    <i class="fas fa-upload me-2" aria-hidden="true"></i>Upload Image
+                                    <i class="fas fa-upload me-2" aria-hidden="true"></i><span data-i18n="mode_upload">Upload Image</span>
                                 </button>
                                 <button type="button" class="btn btn-outline-success" id="btnModeCamera" aria-pressed="false">
-                                    <i class="fas fa-camera me-2" aria-hidden="true"></i>Use Camera
+                                    <i class="fas fa-camera me-2" aria-hidden="true"></i><span data-i18n="mode_camera">Use Camera</span>
                                 </button>
                             </div>
                             <div id="predictStatusHint" class="predict-status-hint" role="status" aria-live="polite"></div>
@@ -105,14 +122,14 @@
                             <div class="upload-area" id="uploadArea" role="button" tabindex="0" aria-label="Upload crop leaf image. Press Enter or Space to browse files, or drag and drop an image here.">
                                 <div class="upload-content">
                                     <i class="fas fa-cloud-upload-alt fa-3x text-secondary mb-3" aria-hidden="true"></i>
-                                    <h3 class="h5">Upload Crop Image</h3>
-                                    <p class="text-body-secondary mb-1">Choose a clear leaf photo, press Enter, or drag and drop here</p>
-                                    <p class="text-body-secondary small">Supports JPG, PNG, WEBP up to 10 MB. Avoid blur or glare for best accuracy.</p>
+                                    <h3 class="h5" data-i18n="upload_title">Upload Crop Image</h3>
+                                    <p class="text-body-secondary mb-1" data-i18n="upload_desc">Choose a clear leaf photo, press Enter, or drag and drop here</p>
+                                    <p class="text-body-secondary small" data-i18n="upload_formats">Supports JPG, PNG, WEBP up to 10 MB. Avoid blur or glare for best accuracy.</p>
                                     <div id="selectedFileLabel" class="selected-file-label d-none" aria-live="polite"></div>
                                     <label for="imageInput" class="visually-hidden">Select crop leaf image file</label>
                                     <input type="file" id="imageInput" accept="image/*" class="d-none">
                                     <button class="btn btn-outline-success mt-2" id="chooseImageBtn" type="button">
-                                        <i class="fas fa-upload me-1" aria-hidden="true"></i> Choose Image
+                                        <i class="fas fa-upload me-1" aria-hidden="true"></i> <span data-i18n="btn_choose">Choose Image</span>
                                     </button>
                                 </div>
                             </div>
@@ -158,20 +175,20 @@
                                         <div class="card-header plant-info-header text-white">
                                             <h3 class="h6 mb-0">
                                                 <i class="fas fa-leaf me-2" aria-hidden="true"></i>
-                                                Plant Information (Optional — Boosts Accuracy)
+                                                <span data-i18n="plant_info_header">Plant Information (Optional — Boosts Accuracy)</span>
                                             </h3>
                                         </div>
                                         <div class="card-body">
                                             <div class="form-check mb-3">
                                                 <input class="form-check-input" type="checkbox" id="knowPlantName">
-                                                <label class="form-check-label" for="knowPlantName">
+                                                <label class="form-check-label" for="knowPlantName" data-i18n="plant_know_label">
                                                     <strong>If you know the plant name, check this box</strong> — restricts predictions to that crop for higher accuracy
                                                 </label>
                                             </div>
                                             
                                             <div id="plantNameInput" class="d-none">
-                                                <label for="plantType" class="form-label">Enter Plant Name:</label>
-                                                <input type="text" class="form-control" id="plantType" placeholder="Type plant name (e.g., Apple, Corn, Grape, Tomato...)" autocomplete="off" aria-describedby="plantTypeHelp">
+                                                <label for="plantType" class="form-label" data-i18n="plant_enter_label">Enter Plant Name:</label>
+                                                <input type="text" class="form-control" id="plantType" data-i18n-placeholder="plant_placeholder" placeholder="Type plant name (e.g., Rice, Wheat, Mango, Cotton, Tomato...)" autocomplete="off" aria-describedby="plantTypeHelp">
                                                 <div id="plantTypeHelp" class="form-text">
                                                     <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
                                                     Selecting a supported crop filters out unrelated crop diseases
@@ -186,19 +203,24 @@
                                                         <div class="card-body py-2">
                                                             <div class="plant-suggestions-grid" role="listbox" aria-label="Plant type options">
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Apple">Apple</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Banana">Banana</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Blueberry">Blueberry</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Cherry">Cherry</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Corn">Corn</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Cotton">Cotton</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Grape">Grape</button>
-                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Tomato">Tomato</button>
-                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Potato">Potato</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Mango">Mango</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Orange">Orange</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Peach">Peach</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Pepper">Pepper</button>
-                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Strawberry">Strawberry</button>
-                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Cherry">Cherry</button>
-                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Blueberry">Blueberry</button>
-                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Orange">Orange</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Potato">Potato</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Raspberry">Raspberry</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Rice">Rice</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Soybean">Soybean</button>
                                                                 <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Squash">Squash</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Strawberry">Strawberry</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Tomato">Tomato</button>
+                                                                <button type="button" class="btn btn-sm btn-outline-success plant-suggestion" data-plant="Wheat">Wheat</button>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -263,6 +285,81 @@
         </div>
     </section>
 
+    <!-- Offline AI Assistant Section (AgriBot) -->
+    <section id="assistant" class="py-5 bg-light" aria-labelledby="assistantHeading">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-10 col-xl-9">
+                    <div class="card shadow border-0 agribot-card">
+                        <div class="card-header bg-success text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <h2 id="assistantHeading" class="h4 mb-0">
+                                    <i class="fas fa-comments me-2" aria-hidden="true"></i>
+                                    <span data-i18n="chat_heading">AgriBot — Offline AI Crop Assistant</span>
+                                </h2>
+                                <p class="small mb-0 opacity-75" data-i18n="chat_subtitle">Ask questions about your scanned leaf, organic sprays, symptoms, or any of 80+ crop diseases—works offline in your selected language.</p>
+                            </div>
+                        </div>
+                        <div class="card-body p-4">
+                            <div id="chatMessages" class="chat-messages mb-3" role="log" aria-live="polite" aria-label="AgriBot conversation">
+                                <div class="chat-msg chat-bubble-bot">
+                                    <div class="chat-author"><i class="fas fa-robot me-1" aria-hidden="true"></i>AgriBot</div>
+                                    <div class="chat-body">Hello! Upload a leaf image above or ask me about Rice, Wheat, Mango, Cotton, Banana, Tomato, or any of 80+ crop diseases.</div>
+                                </div>
+                            </div>
+                            <div id="chatSuggestions" class="d-flex flex-wrap gap-2 mb-3" aria-label="Suggested questions">
+                                <button type="button" class="btn btn-sm btn-outline-success chat-chip">What crops &amp; diseases are supported?</button>
+                                <button type="button" class="btn btn-sm btn-outline-success chat-chip">How to treat Rice Leaf Blast?</button>
+                                <button type="button" class="btn btn-sm btn-outline-success chat-chip">Organic treatment for powdery mildew?</button>
+                                <button type="button" class="btn btn-sm btn-outline-success chat-chip">How to identify Wheat Yellow Rust?</button>
+                            </div>
+                            <form id="chatForm" class="d-flex gap-2">
+                                <label for="chatInput" class="visually-hidden">Ask AgriBot a question</label>
+                                <input type="text" id="chatInput" class="form-control" data-i18n-placeholder="chat_placeholder" placeholder="Ask AgriBot (e.g., How to treat organically?, Rice brown spot symptoms)..." autocomplete="off">
+                                <button type="submit" id="chatSendBtn" class="btn btn-success px-4">
+                                    <i class="fas fa-paper-plane me-1" aria-hidden="true"></i><span data-i18n="chat_send">Ask AI</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Crop & Disease Knowledge Base Explorer -->
+    <section id="library" class="py-5" aria-labelledby="libraryHeading">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-10 col-xl-9">
+                    <div class="text-center mb-4">
+                        <h2 id="libraryHeading" class="h3" data-i18n="db_heading">Crop &amp; Disease Knowledge Base (80+ Guides)</h2>
+                        <p class="text-body-secondary" data-i18n="db_subtitle">Search across Rice, Wheat, Mango, Cotton, Banana, Tomato, Sugarcane, Chili, Potato &amp; more.</p>
+                    </div>
+                    <form id="dbSearchForm" class="row g-2 mb-4">
+                        <div class="col-md-6">
+                            <label for="dbSearchInput" class="visually-hidden">Search diseases or symptoms</label>
+                            <input type="search" id="dbSearchInput" class="form-control" data-i18n-placeholder="db_placeholder" placeholder="Search crop or symptom (e.g., rust, mango, blast, yellow spots)...">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="dbCropSelect" class="visually-hidden">Filter by crop</label>
+                            <select id="dbCropSelect" class="form-select">
+                                <option value="" data-i18n="db_all_crops">All Crops</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" id="dbSearchBtn" class="btn btn-success">
+                                <i class="fas fa-search me-1" aria-hidden="true"></i><span data-i18n="db_search_btn">Search</span>
+                            </button>
+                        </div>
+                    </form>
+                    <div id="dbResultsMeta" class="small text-body-secondary mb-2" role="status" aria-live="polite"></div>
+                    <div id="dbResultsGrid" class="row g-3"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- Features Section -->
     <section class="py-5 bg-light" aria-label="Key features">
         <div class="container">
@@ -300,17 +397,17 @@
                     <h2 id="aboutHeading" class="mb-4">About Our AI System</h2>
                     <p class="lead text-body-secondary">
                         Our AI-powered crop disease prediction system uses deep learning with multi-view augmentation 
-                        to identify 38 plant health conditions across 14 crops, pairing predictions with practical agronomy guidance.
+                        to identify 64 plant health conditions across 19 leaf crops, backed by an 80+ disease knowledge base, 8 languages, and offline AgriBot Q&amp;A.
                     </p>
                     <div class="row mt-5">
                         <div class="col-md-6">
                             <h3 class="h5">Supported Crops</h3>
                             <ul class="list-unstyled text-body-secondary">
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Tomatoes &amp; Potatoes</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Apples, Cherries &amp; Peaches</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Corn &amp; Soybeans</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Grapes, Strawberries &amp; Blueberries</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Bell Peppers, Citrus, Raspberries &amp; Squash</li>
+                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Rice, Wheat, Corn &amp; Cotton</li>
+                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Mango, Banana, Apple &amp; Citrus</li>
+                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Tomato, Potato &amp; Bell Pepper</li>
+                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Grape, Cherry, Peach &amp; Strawberry</li>
+                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Blueberry, Raspberry, Soybean &amp; Squash</li>
                             </ul>
                         </div>
                         <div class="col-md-6">
@@ -351,6 +448,7 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/script.js') }}?v=1.3"></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}?v=1.0"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}?v=1.4"></script>
 </body>
 </html>

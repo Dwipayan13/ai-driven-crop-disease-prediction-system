@@ -82,10 +82,12 @@ image_saver = ImageSaver()
 print("Initializing AI models...")
 from optimized_similarity import OptimizedSimilarityPredictor
 from improved_predictor import ImprovedPredictor
+from agri_assistant import AgriAssistant
 
 # Heavy helpers are lazy-loaded to speed up server startup
 similarity_predictor = None
 improved_predictor = None
+agri_assistant = None
 recent_predictions = deque(maxlen=20)
 _model_lock = threading.Lock()
 
@@ -144,13 +146,17 @@ def _infer_problem_type(class_name: str):
     label = (class_name or "").lower()
     if "healthy" in label:
         return "Healthy"
-    if "virus" in label:
+    if any(k in label for k in ("virus", "tungro", "mosaic", "curl", "ringspot")):
         return "Viral"
-    if "bacterial" in label:
+    if any(k in label for k in ("bacterial", "canker")):
         return "Bacterial"
-    if "mite" in label or "mites" in label:
+    if any(k in label for k in ("mite", "mites", "weevil", "midge")):
         return "Pest"
-    if any(k in label for k in ("rust", "blight", "mold", "rot", "scab", "spot", "mildew", "leaf_blight", "cercospora")):
+    if any(k in label for k in (
+        "rust", "blight", "mold", "mould", "rot", "scab", "spot", "mildew",
+        "leaf_blight", "cercospora", "anthracnose", "die_back", "wilt",
+        "sigatoka", "blast", "septoria", "blotch", "blister", "smut"
+    )):
         return "Fungal"
     return "Other / Unknown"
 
@@ -159,9 +165,16 @@ def _infer_severity(class_name: str):
     label = (class_name or "").lower()
     if "healthy" in label:
         return "None"
-    if any(k in label for k in ("late_blight", "haunglongbing", "yellow_leaf_curl_virus")):
+    if any(k in label for k in (
+        "late_blight", "haunglongbing", "yellow_leaf_curl_virus",
+        "leaf_blast", "tungro", "yellow_rust", "sigatoka", "red_rot",
+        "fusarium_wilt", "verticillium_wilt"
+    )):
         return "High"
-    if any(k in label for k in ("mosaic_virus", "black_rot", "esca")):
+    if any(k in label for k in (
+        "mosaic", "black_rot", "esca", "bacterial_blight",
+        "bacterial_canker", "die_back", "anthracnose"
+    )):
         return "Medium-High"
     return "Medium"
 
@@ -170,7 +183,10 @@ def _infer_urgency(class_name: str, severity: str):
     label = (class_name or "").lower()
     if "healthy" in label:
         return "Routine monitoring"
-    if any(k in label for k in ("late_blight", "haunglongbing", "yellow_leaf_curl_virus")):
+    if any(k in label for k in (
+        "late_blight", "haunglongbing", "yellow_leaf_curl_virus",
+        "leaf_blast", "tungro", "yellow_rust", "sigatoka", "red_rot"
+    )):
         return "Immediate (within 24 hours)"
     if severity in ("High", "Medium-High", "Medium–High"):
         return "Prompt (1–3 days)"
@@ -205,6 +221,43 @@ def _infer_causal_agent(class_name: str, problem_type: str):
         "Tomato___Target_Spot": "Corynespora cassiicola (Fungus)",
         "Tomato___Tomato_Yellow_Leaf_Curl_Virus": "Tomato yellow leaf curl virus (Begomovirus, whitefly-borne)",
         "Tomato___Tomato_mosaic_virus": "Tomato mosaic virus (Tobamovirus, contact-transmitted)",
+        "Mango___Anthracnose": "Colletotrichum gloeosporioides (Fungus)",
+        "Mango___Bacterial_Canker": "Xanthomonas citri pv. mangiferaeindicae (Bacterium)",
+        "Mango___Cutting_Weevil": "Deporaus marginatus (Mango leaf-cutting weevil)",
+        "Mango___Die_Back": "Lasiodiplodia theobromae (Fungus)",
+        "Mango___Gall_Midge": "Procontarinia matteiana (Mango gall midge)",
+        "Mango___Powdery_Mildew": "Oidium mangiferae (Fungus)",
+        "Mango___Sooty_Mould": "Capnodium spp. (Sooty mould on insect honeydew)",
+        "Cotton___Alternaria_leaf_spot": "Alternaria macrospora (Fungus)",
+        "Cotton___Bacterial_blight": "Xanthomonas citri pv. malvacearum (Bacterium)",
+        "Cotton___Fusarium_wilt": "Fusarium oxysporum f. sp. vasinfectum (Soil-borne fungus)",
+        "Cotton___Verticillium_wilt": "Verticillium dahliae (Soil-borne fungus)",
+        "Banana___Cordana_leaf_spot": "Cordana musae (Fungus)",
+        "Banana___Pestalotiopsis_leaf_spot": "Pestalotiopsis spp. (Fungus)",
+        "Banana___Sigatoka": "Pseudocercospora fijiensis / musicola (Fungus)",
+        "Rice___Bacterial_leaf_blight": "Xanthomonas oryzae pv. oryzae (Bacterium)",
+        "Rice___Brown_spot": "Bipolaris oryzae (Fungus)",
+        "Rice___Leaf_blast": "Magnaporthe oryzae (Fungus)",
+        "Rice___Tungro": "Rice tungro bacilliform & spherical viruses (Leafhopper-borne)",
+        "Wheat___Brown_rust": "Puccinia triticina (Fungus)",
+        "Wheat___Septoria": "Zymoseptoria tritici (Fungus)",
+        "Wheat___Yellow_rust": "Puccinia striiformis f. sp. tritici (Fungus)",
+        "Sugarcane___Red_rot": "Colletotrichum falcatum (Fungus)",
+        "Sugarcane___Mosaic": "Sugarcane mosaic virus (Potyvirus, aphid-borne)",
+        "Citrus___Canker": "Xanthomonas citri subsp. citri (Bacterium)",
+        "Chili___Leaf_curl": "Chilli leaf curl virus (Begomovirus, whitefly-borne)",
+        "Chili___Anthracnose": "Colletotrichum capsici / scovillei (Fungus)",
+        "Onion___Purple_blotch": "Alternaria porri (Fungus)",
+        "Mustard___Alternaria_blight": "Alternaria brassicae (Fungus)",
+        "Tea___Blister_blight": "Exobasidium vexans (Fungus)",
+        "Coffee___Leaf_rust": "Hemileia vastatrix (Fungus)",
+        "Groundnut___Early_leaf_spot": "Passalora arachidicola (Fungus)",
+        "Soybean___Rust": "Phakopsora pachyrhizi (Fungus)",
+        "Pomegranate___Bacterial_blight": "Xanthomonas axonopodis pv. punicae (Bacterium)",
+        "Eggplant___Phomopsis_blight": "Phomopsis vexans (Fungus)",
+        "Okra___Yellow_vein_mosaic": "Bhendi yellow vein mosaic virus (Begomovirus, whitefly-borne)",
+        "Cucumber___Downy_mildew": "Pseudoperonospora cubensis (Oomycete water mold)",
+        "Papaya___Ringspot": "Papaya ringspot virus (Potyvirus, aphid-borne)",
     }
     if class_name in agents:
         return agents[class_name]
@@ -703,7 +756,7 @@ def _resolve_known_class_alias(class_name: str) -> str:
 def ensure_extended_disease_info_json():
     """Create `disease_info_extended.json` (one-time) with enriched details for all classes."""
     global DISEASE_INFO_JSON, _DISEASE_INFO_SOURCE
-    EXTENDED_SCHEMA_VERSION = 3
+    EXTENDED_SCHEMA_VERSION = 4
     try:
         regenerate = False
         if os.path.exists('disease_info_extended.json'):
@@ -911,22 +964,14 @@ def load_crop_disease_model():
                 else:
                     class_name_mapping = {}
                 
-                # If we have a mapping, use it; otherwise try to match class names
+                # Sync app class list to trained classes when available
                 if class_name_mapping and len(trained_model_class_names) > 0:
+                    class_names = list(trained_model_class_names)
                     print(f"Loaded class mapping: {len(trained_model_class_names)} classes")
                     print("Class mapping available for prediction translation")
-                elif len(trained_model_class_names) == len(class_names):
-                    # Check if they match
-                    matches = sum(1 for t, a in zip(trained_model_class_names, class_names) if t == a)
-                    if matches / len(class_names) > 0.8:  # 80% match threshold
-                        class_names = trained_model_class_names
-                        print(f"Using trained model class names ({len(class_names)} classes)")
-                    else:
-                        print("Warning: Class names don't match perfectly. Using app class names.")
-                        print(f"Trained: {len(trained_model_class_names)}, App: {len(class_names)}")
-                else:
-                    print(f"Warning: Class count mismatch. Trained: {len(trained_model_class_names)}, App: {len(class_names)}")
-                    print("Using app class names. Model predictions will be mapped.")
+                elif len(trained_model_class_names) > 0:
+                    class_names = list(trained_model_class_names)
+                    print(f"Using trained model class names ({len(class_names)} classes)")
                 
                 print("Trained model loaded successfully!")
                 print(f"Model ready for {len(class_names)} disease classes")
@@ -1221,7 +1266,12 @@ def normalize_plant_name(plant_type):
         'blueberry': 'Blueberry', 'blueberries': 'Blueberry',
         'raspberry': 'Raspberry', 'raspberries': 'Raspberry',
         'soybean': 'Soybean', 'soybeans': 'Soybean',
-        'squash': 'Squash', 'squashes': 'Squash'
+        'squash': 'Squash', 'squashes': 'Squash',
+        'mango': 'Mango', 'mangoes': 'Mango',
+        'cotton': 'Cotton',
+        'banana': 'Banana', 'bananas': 'Banana',
+        'rice': 'Rice', 'paddy': 'Rice',
+        'wheat': 'Wheat',
     }
     if name in aliases:
         return aliases[name]
@@ -1559,11 +1609,18 @@ def predict_disease(image, plant_type=None):
         if brown_red_ratio <= 4.0:
             leaf_score += 1
 
-        # Hard reject when faces are present (common for non-leaf images/posters).
-        if face_count > 0:
+        # Hard reject faces and completely flat/blank images; allow strongly diseased/dark foliage
+        # (e.g., Mango Anthracnose, Wheat rust, Rice blast on pale studio backgrounds) when visual structure matches.
+        if face_count > 0 or (color_variance < 150 and contrast < 8):
             likely_leaf = False
         else:
-            likely_leaf = (leaf_score >= 4) and (green_ratio >= 0.10)
+            high_confidence_foliage = (
+                leaf_score >= 5
+                and color_variance >= 1200
+                and contrast >= 15
+                and (green_dom >= 0.30 or model_confidence >= 0.75)
+            )
+            likely_leaf = ((leaf_score >= 4) and (green_ratio >= 0.10)) or high_confidence_foliage
 
         # Debug information
         print("Analysis:")
@@ -2485,6 +2542,81 @@ def health_check():
     """Health check endpoint"""
     ensure_model_loaded()
     return jsonify({'status': 'healthy', 'model_loaded': model is not None})
+
+
+def get_agri_assistant():
+    """Lazily initialize or refresh the offline AgriBot assistant."""
+    global agri_assistant
+    ensure_extended_disease_info_json()
+    crops = sorted(crop_type_to_indices.keys()) if crop_type_to_indices else sorted({
+        c.split('___')[0] for c in class_names if '___' in c
+    })
+    if agri_assistant is None:
+        agri_assistant = AgriAssistant(DISEASE_INFO_JSON, crops)
+    else:
+        agri_assistant.rebuild_index(DISEASE_INFO_JSON, crops)
+    return agri_assistant
+
+
+@app.route('/api/chat', methods=['POST'])
+def api_chat():
+    """Offline AI assistant endpoint ("AgriBot") with multilingual & diagnosis context."""
+    try:
+        payload = request.get_json(silent=True) or {}
+        message = str(payload.get('message') or '').strip()
+        lang = str(payload.get('language') or payload.get('lang') or 'en').strip().lower()
+        context = payload.get('context') if isinstance(payload.get('context'), dict) else {}
+        assistant = get_agri_assistant()
+        result = assistant.reply(message, lang=lang, context=context)
+        return jsonify({'success': True, **result})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/diseases/search', methods=['GET'])
+def api_diseases_search():
+    """Search the expanded crop & disease knowledge database."""
+    try:
+        query = (request.args.get('q') or '').strip()
+        crop = (request.args.get('crop') or '').strip()
+        limit = min(max(int(request.args.get('limit', '30')), 1), 100)
+        ensure_extended_disease_info_json()
+
+        items = []
+        if query:
+            assistant = get_agri_assistant()
+            hits = assistant.search(query, crop_filter=crop or None, top_k=limit)
+            for score, key, info in hits:
+                items.append({
+                    'key': key,
+                    'score': round(float(score), 2),
+                    **enrich_disease_info(key, info),
+                })
+        else:
+            db_rows = db.search_diseases(query='', crop_type=crop or None, limit=limit)
+            for row in db_rows:
+                key = row.get('key')
+                json_info = get_disease_json_info(key) or {}
+                merged = dict(row)
+                merged.update(json_info)
+                items.append({'key': key, **enrich_disease_info(key, merged)})
+
+        all_crops = sorted({
+            k.split('___')[0].replace('_', ' ')
+            for k in (DISEASE_INFO_JSON or {})
+            if '___' in k and not k.startswith('_')
+        })
+        trained_crops = sorted(crop_type_to_indices.keys()) if crop_type_to_indices else []
+        return jsonify({
+            'success': True,
+            'count': len(items),
+            'total_database_diseases': len([k for k in (DISEASE_INFO_JSON or {}) if not k.startswith('_') and not (isinstance(DISEASE_INFO_JSON[k], dict) and DISEASE_INFO_JSON[k].get('_alias_of'))]),
+            'crops': all_crops,
+            'trained_crops': trained_crops,
+            'results': items,
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 @app.route('/api/disease/<path:class_name>')

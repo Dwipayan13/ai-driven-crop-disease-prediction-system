@@ -21,6 +21,22 @@
       "count": 2,
       "unreadable": 0
     },
+    "Banana___Cordana_leaf_spot": {
+      "count": 162,
+      "unreadable": 0
+    },
+    "Banana___Pestalotiopsis_leaf_spot": {
+      "count": 173,
+      "unreadable": 0
+    },
+    "Banana___Sigatoka": {
+      "count": 473,
+      "unreadable": 0
+    },
+    "Banana___healthy": {
+      "count": 129,
+      "unreadable": 0
+    },
     "Blueberry___healthy": {
       "count": 1502,
       "unreadable": 0
@@ -49,6 +65,26 @@
       "count": 1162,
       "unreadable": 0
     },
+    "Cotton___Alternaria_leaf_spot": {
+      "count": 173,
+      "unreadable": 0
+    },
+    "Cotton___Bacterial_blight": {
+      "count": 218,
+      "unreadable": 0
+    },
+    "Cotton___Fusarium_wilt": {
+      "count": 337,
+      "unreadable": 0
+    },
+    "Cotton___Verticillium_wilt": {
+      "count": 312,
+      "unreadable": 0
+    },
+    "Cotton___healthy": {
+      "count": 333,
+      "unreadable": 0
+    },
     "Grape___Black_rot": {
       "count": 1180,
       "unreadable": 0
@@ -63,6 +99,38 @@
     },
     "Grape___healthy": {
       "count": 423,
+      "unreadable": 0
+    },
+    "Mango___Anthracnose": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___Bacterial_Canker": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___Cutting_Weevil": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___Die_Back": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___Gall_Midge": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___Powdery_Mildew": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___Sooty_Mould": {
+      "count": 500,
+      "unreadable": 0
+    },
+    "Mango___healthy": {
+      "count": 500,
       "unreadable": 0
     },
     "Orange___Haunglongbing_(Citrus_greening)": {
@@ -99,6 +167,26 @@
     },
     "Raspberry___healthy": {
       "count": 371,
+      "unreadable": 0
+    },
+    "Rice___Bacterial_leaf_blight": {
+      "count": 600,
+      "unreadable": 0
+    },
+    "Rice___Brown_spot": {
+      "count": 600,
+      "unreadable": 0
+    },
+    "Rice___Leaf_blast": {
+      "count": 600,
+      "unreadable": 0
+    },
+    "Rice___Tungro": {
+      "count": 600,
+      "unreadable": 0
+    },
+    "Rice___healthy": {
+      "count": 600,
       "unreadable": 0
     },
     "Soybean___healthy": {
@@ -157,14 +245,30 @@
       "count": 1591,
       "unreadable": 0
     },
+    "Wheat___Brown_rust": {
+      "count": 124,
+      "unreadable": 0
+    },
+    "Wheat___Septoria": {
+      "count": 422,
+      "unreadable": 0
+    },
+    "Wheat___Yellow_rust": {
+      "count": 400,
+      "unreadable": 0
+    },
+    "Wheat___healthy": {
+      "count": 122,
+      "unreadable": 0
+    },
     "healthy": {
       "count": 1,
       "unreadable": 0
     }
   },
   "summary": {
-    "class_count": 40,
-    "total_images": 54308,
+    "class_count": 66,
+    "total_images": 64686,
     "unreadable_images": 0,
     "tiny_classes": [
       {

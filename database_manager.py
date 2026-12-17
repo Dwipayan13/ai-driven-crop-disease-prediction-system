@@ -793,8 +793,88 @@ class DatabaseManager:
         except Exception as e:
             print(f"Error migrating data: {e}")
 
+    def sync_from_json_missing(self, json_path='disease_info.json'):
+        """Insert any missing disease records from JSON without overwriting existing entries."""
+        if not os.path.exists(json_path):
+            return 0
+        try:
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f) or {}
+        except Exception as e:
+            print(f"Error reading {json_path} for sync: {e}")
+            return 0
+
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        inserted = 0
+        try:
+            for key, info in data.items():
+                if not isinstance(info, dict):
+                    continue
+                crop_type = key.split('___')[0] if '___' in key else 'unknown'
+                cursor.execute(
+                    '''
+                    INSERT OR IGNORE INTO diseases
+                    (name, display_name, description, symptoms, treatment, prevention, crop_type)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (
+                        key,
+                        info.get('name', key.replace('_', ' ').title()),
+                        info.get('description', ''),
+                        json.dumps(info.get('symptoms', [])),
+                        json.dumps(info.get('treatment', [])),
+                        json.dumps(info.get('prevention', [])),
+                        crop_type,
+                    ),
+                )
+                if cursor.rowcount and cursor.rowcount > 0:
+                    inserted += 1
+            conn.commit()
+        except Exception as e:
+            print(f"Error syncing missing JSON diseases: {e}")
+        finally:
+            conn.close()
+        return inserted
+
+    def search_diseases(self, query='', crop_type=None, limit=50):
+        """Search diseases by name, crop_type, description, or symptoms."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        try:
+            sql = 'SELECT name, display_name, description, symptoms, treatment, prevention, crop_type FROM diseases'
+            clauses = []
+            params = []
+            if crop_type and str(crop_type).strip().lower() not in ('all', ''):
+                clauses.append('LOWER(crop_type) = LOWER(?)')
+                params.append(str(crop_type).strip())
+            if query and str(query).strip():
+                like = f'%{str(query).strip()}%'
+                clauses.append('(name LIKE ? OR display_name LIKE ? OR description LIKE ? OR symptoms LIKE ? OR crop_type LIKE ?)')
+                params.extend([like, like, like, like, like])
+            if clauses:
+                sql += ' WHERE ' + ' AND '.join(clauses)
+            sql += ' ORDER BY crop_type, display_name LIMIT ?'
+            params.append(int(limit))
+            cursor.execute(sql, params)
+            rows = cursor.fetchall()
+            results = []
+            for r in rows:
+                results.append({
+                    'key': r[0],
+                    'name': r[1] or r[0],
+                    'description': r[2] or '',
+                    'symptoms': json.loads(r[3]) if r[3] else [],
+                    'treatment': json.loads(r[4]) if r[4] else [],
+                    'prevention': json.loads(r[5]) if r[5] else [],
+                    'crop_type': r[6] or 'unknown',
+                })
+            return results
+        finally:
+            conn.close()
+
     def populate_default_diseases(self):
-        """Populate the database with built-in default disease info if it's empty."""
+        """Populate the database with built-in defaults and sync missing entries from disease_info.json."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         try:
@@ -804,17 +884,17 @@ class DatabaseManager:
             print(f"Error checking disease table count: {e}")
             conn.close()
             return
-
-        if count > 0:
-            conn.close()
-            return  # Already populated
-
         conn.close()
 
-        print("Populating disease database with default PlantVillage disease info...")
-        added = 0
-        for key, info in DEFAULT_DISEASE_INFO.items():
-            crop_type = key.split('___')[0] if '___' in key else 'unknown'
-            if self.add_disease_info(key, info, crop_type):
-                added += 1
-        print(f"Added {added} default disease entries.")
+        if count == 0:
+            print("Populating disease database with default PlantVillage disease info...")
+            added = 0
+            for key, info in DEFAULT_DISEASE_INFO.items():
+                crop_type = key.split('___')[0] if '___' in key else 'unknown'
+                if self.add_disease_info(key, info, crop_type):
+                    added += 1
+            print(f"Added {added} default disease entries.")
+
+        synced = self.sync_from_json_missing('disease_info.json')
+        if synced > 0:
+            print(f"Synced {synced} additional disease entries from disease_info.json.")

@@ -96,8 +96,12 @@ class OptimizedSimilarityPredictor:
             print(f"Training directory {train_dir} does not exist")
             return
 
-        # Supported crops for similarity matching (can be expanded)
-        supported_crops = supported_crops or ['Apple', 'Corn', 'Grape', 'Tomato', 'Potato', 'Peach', 'Pepper', 'Strawberry']
+        # Supported crops for similarity matching (all 19 trained crops)
+        supported_crops = supported_crops or [
+            'Apple', 'Banana', 'Blueberry', 'Cherry', 'Corn', 'Cotton', 'Grape',
+            'Mango', 'Orange', 'Peach', 'Pepper', 'Potato', 'Raspberry', 'Rice',
+            'Soybean', 'Squash', 'Strawberry', 'Tomato', 'Wheat'
+        ]
 
         # Rebuild from scratch
         self.feature_database = {}
