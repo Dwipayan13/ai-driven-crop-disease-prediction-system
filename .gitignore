@@ -18,6 +18,7 @@ data/*.jsonl
 plant_diseases.db
 models/*.backup.h5
 models/*.pre_expand.h5
+models/llm/
 
 # IDE, OS, and logs
 .vscode/

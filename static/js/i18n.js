@@ -154,7 +154,13 @@
             lbl_percent: 'percent',
             db_meta_fmt: 'Showing {count} of {total} disease guides ({crops} crops supported by AI leaf scanner).',
             db_no_matches: 'No matching diseases found. Try another keyword like "rust", "blight", "mango", or "rice".',
-            db_symptom_prefix: 'Symptom:'
+            db_symptom_prefix: 'Symptom:',
+            btn_add_more_imgs: 'Add Another Photo (up to 3)',
+            lbl_images_fused: '{n} leaf photos fused',
+            btn_ai_settings: 'AI Setup',
+            lbl_ai_provider: 'AI Engine Mode',
+            lbl_ai_key: 'Optional Free API Key (saved only in your browser)',
+            btn_save_ai: 'Save'
         },
         hi: {
             brand: 'एआई फसल रोग पहचान',
@@ -287,7 +293,13 @@
             lbl_percent: 'प्रतिशत',
             db_meta_fmt: 'कुल {total} में से {count} रोग गाइड दिखाए जा रहे हैं (AI स्कैनर द्वारा {crops} फसलें समर्थित)।',
             db_no_matches: 'कोई मिलता-जुलता रोग नहीं मिला। "rust", "blight", "आम" या "धान" जैसा शब्द आज़माएं।',
-            db_symptom_prefix: 'लक्षण:'
+            db_symptom_prefix: 'लक्षण:',
+            btn_add_more_imgs: 'एक और फोटो जोड़ें (अधिकतम 3)',
+            lbl_images_fused: '{n} पत्ती फोटो विश्लेषण',
+            btn_ai_settings: 'AI सेटअप',
+            lbl_ai_provider: 'AI इंजन मोड',
+            lbl_ai_key: 'वैकल्पिक मुफ्त API कुंजी (केवल आपके ब्राउज़र में सहेजी जाती है)',
+            btn_save_ai: 'सहेजें'
         },
         bn: {
             brand: 'এআই ফসল রোগ নির্ণয়',
@@ -420,7 +432,13 @@
             lbl_percent: 'শতাংশ',
             db_meta_fmt: 'মোট {total}টি রোগের গাইডের মধ্যে {count}টি দেখানো হচ্ছে (AI স্ক্যানারে {crops}টি ফসল সমর্থিত)।',
             db_no_matches: 'কোনো মিল পাওয়া যায়নি। "আম", "ধান", "rust" বা "blight" লিখে খুঁজুন।',
-            db_symptom_prefix: 'লক্ষণ:'
+            db_symptom_prefix: 'লক্ষণ:',
+            btn_add_more_imgs: 'আরেকটি ছবি যোগ করুন (সর্বোচ্চ ৩টি)',
+            lbl_images_fused: '{n}টি পাতার ছবি বিশ্লেষিত',
+            btn_ai_settings: 'AI সেটআপ',
+            lbl_ai_provider: 'AI ইঞ্জিন মোড',
+            lbl_ai_key: 'ঐচ্ছিক ফ্রি API কী (শুধু আপনার ব্রাউজারে সংরক্ষিত)',
+            btn_save_ai: 'সংরক্ষণ'
         },
         es: {
             brand: 'Predictor Agrícola IA',
@@ -553,7 +571,13 @@
             lbl_percent: 'por ciento',
             db_meta_fmt: 'Mostrando {count} de {total} guías ({crops} cultivos compatibles con el escáner IA).',
             db_no_matches: 'No se encontraron enfermedades. Pruebe con "rust", "blight", "mango" o "rice".',
-            db_symptom_prefix: 'Síntoma:'
+            db_symptom_prefix: 'Síntoma:',
+            btn_add_more_imgs: 'Agregar otra foto (hasta 3)',
+            lbl_images_fused: '{n} fotos combinadas',
+            btn_ai_settings: 'Configurar IA',
+            lbl_ai_provider: 'Motor de IA',
+            lbl_ai_key: 'Clave API gratuita opcional (solo en su navegador)',
+            btn_save_ai: 'Guardar'
         },
         fr: {
             brand: 'Diagnostic Agricole IA',
@@ -686,7 +710,13 @@
             lbl_percent: 'pour cent',
             db_meta_fmt: 'Affichage de {count} sur {total} fiches ({crops} cultures prises en charge).',
             db_no_matches: 'Aucune correspondance. Essayez "rust", "blight", "mango" ou "rice".',
-            db_symptom_prefix: 'Symptôme :'
+            db_symptom_prefix: 'Symptôme :',
+            btn_add_more_imgs: 'Ajouter une autre photo (max 3)',
+            lbl_images_fused: '{n} photos analysées',
+            btn_ai_settings: 'Config IA',
+            lbl_ai_provider: 'Moteur IA',
+            lbl_ai_key: 'Clé API gratuite optionnelle (navigateur uniquement)',
+            btn_save_ai: 'Enregistrer'
         },
         ta: {
             brand: 'AI பயிர் நோய் கண்டறிதல்',
@@ -819,7 +849,13 @@
             lbl_percent: 'சதவீதம்',
             db_meta_fmt: 'மொத்த {total} வழிகாட்டிகளில் {count} காட்டப்படுகின்றன ({crops} பயிர்கள் ஆதரிக்கப்படுகின்றன).',
             db_no_matches: 'பொருத்தமான நோய்கள் இல்லை. "rust", "blight", "mango" போன்ற சொற்களைத் தேடுங்கள்.',
-            db_symptom_prefix: 'அறிகுறி:'
+            db_symptom_prefix: 'அறிகுறி:',
+            btn_add_more_imgs: 'மற்றொரு படம் சேர்க்கவும் (அதிகபட்சம் 3)',
+            lbl_images_fused: '{n} இலை படங்கள் இணைக்கப்பட்டது',
+            btn_ai_settings: 'AI அமைப்பு',
+            lbl_ai_provider: 'AI இயந்திர முறை',
+            lbl_ai_key: 'விருப்பமான இலவச API விசை',
+            btn_save_ai: 'சேமி'
         },
         te: {
             brand: 'AI పంట వ్యాధి నిర్ధారణ',
@@ -952,7 +988,13 @@
             lbl_percent: 'శాతం',
             db_meta_fmt: 'మొత్తం {total} గైడ్‌లలో {count} చూపుతోంది (AI స్కానర్‌లో {crops} పంటలు ఉన్నాయి).',
             db_no_matches: 'సరిపోయే వ్యాధులు లేవు. "rust", "blight", "mango", లేదా "వరి" వంటి పదాలతో వెతకండి.',
-            db_symptom_prefix: 'లక్షణం:'
+            db_symptom_prefix: 'లక్షణం:',
+            btn_add_more_imgs: 'మరో ఫోటో జోడించండి (గరిష్టంగా 3)',
+            lbl_images_fused: '{n} ఆకు ఫోటోలు విశ్లేషించబడ్డాయి',
+            btn_ai_settings: 'AI సెటప్',
+            lbl_ai_provider: 'AI ఇంజిన్ మోడ్',
+            lbl_ai_key: 'ఐచ్ఛిక ఉచిత API కీ',
+            btn_save_ai: 'సేవ్'
         },
         mr: {
             brand: 'AI पीक रोग निदान',
@@ -1085,7 +1127,13 @@
             lbl_percent: 'टक्के',
             db_meta_fmt: 'एकूण {total} मार्गदर्शकांपैकी {count} दाखवले आहेत (AI स्कॅनरमध्ये {crops} पिके समर्थित).',
             db_no_matches: 'कोणताही रोग सापडला नाही. "rust", "blight", "आंबा" किंवा "भात" असे शोधून पहा.',
-            db_symptom_prefix: 'लक्षण:'
+            db_symptom_prefix: 'लक्षण:',
+            btn_add_more_imgs: 'आणखी एक फोटो जोडा (कमाल ३)',
+            lbl_images_fused: '{n} पानांचे फोटो एकत्रित',
+            btn_ai_settings: 'AI सेटअप',
+            lbl_ai_provider: 'AI इंजिन मोड',
+            lbl_ai_key: 'ऐच्छिक मोफत API की',
+            btn_save_ai: 'जतन करा'
         }
     };
 

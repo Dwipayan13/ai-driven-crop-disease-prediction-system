@@ -260,16 +260,19 @@ def prepare_data_generators(use_mobilenet=False):
         rescale_value = None
         print("   Using EfficientNetB0 default preprocessing (no external rescale)")
 
-    # Data augmentation for training
+    # Data augmentation for training (includes lighting & color shift to bridge studio vs outdoor field photos)
     train_datagen = ImageDataGenerator(
         rescale=rescale_value,
         preprocessing_function=preprocess_fn,
-        rotation_range=30,
+        rotation_range=35,
         width_shift_range=0.2,
         height_shift_range=0.2,
         shear_range=0.2,
-        zoom_range=0.2,
+        zoom_range=0.25,
+        brightness_range=(0.72, 1.28),
+        channel_shift_range=22.0,
         horizontal_flip=True,
+        vertical_flip=True,
         fill_mode='nearest',
         validation_split=CONFIG['validation_split']
     )
@@ -330,7 +333,7 @@ def compute_class_weights(train_generator):
     for class_idx, count in enumerate(class_counts):
         if count > 0:
             raw_w = float(total_samples / (num_classes * count))
-            class_weights[class_idx] = float(max(0.25, min(4.0, raw_w)))
+            class_weights[class_idx] = float(max(0.4, min(2.8, raw_w)))
         else:
             class_weights[class_idx] = 1.0
 
@@ -583,7 +586,7 @@ def train_model():
     print(f"   Validation classes: {val_generator.num_classes}")
     
     history_stage1 = None
-    best_stage1_val = best_known_val_acc if loaded_from_checkpoint else 0.0
+    best_stage1_val = 0.0 if skip_stage1 else (best_known_val_acc if loaded_from_checkpoint else 0.0)
     if not skip_stage1 and initial_epoch_stage1 < CONFIG['epochs']:
         # Stage 1: train classifier head with frozen backbone
         print("\n   Stage 1/2: Training classification head (frozen backbone)")

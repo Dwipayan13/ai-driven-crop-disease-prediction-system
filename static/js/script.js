@@ -8,14 +8,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
 let webcamStream = null;
 
-// Store selected image for both file-picker and drag-drop flows
+// Store selected image(s) for file-picker, drag-drop, and multi-photo fusion (up to 3)
 let selectedImageFile = null;
 let selectedImageName = 'uploaded-image.jpg';
+let selectedImageFiles = [];
+let selectedImagePreviews = [];
 let isPredicting = false;
 let lastAnalyzedImageSrc = '';
 let lastAnalyzedImageName = '';
 let lastPredictionContext = null;
 let lastPredictionResult = null;
+let chatHistory = [];
 let loadingShowTimer = null;
 let loadingRevealTimer = null;
 let resultsShowTimer = null;
@@ -394,6 +397,18 @@ function setupEventListeners() {
     // Change image button click event
     if (changeImageBtn) changeImageBtn.addEventListener('click', resetUpload);
 
+    const addMoreImagesBtn = document.getElementById('addMoreImagesBtn');
+    if (addMoreImagesBtn && imageInput) {
+        addMoreImagesBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (selectedImageFiles.length >= 3) {
+                showAlert('Maximum 3 leaf photos can be combined per scan.', 'info');
+                return;
+            }
+            imageInput.click();
+        });
+    }
+
     // Attach plantType listeners once (avoids duplicate listeners on checkbox toggle)
     if (plantTypeInput) {
         plantTypeInput.addEventListener('focus', showPlantSuggestions);
@@ -662,66 +677,156 @@ function handleDrop(e) {
     const files = dt.files;
 
     if (files.length > 0) {
-        const file = files[0];
-
-        // Try to mirror dropped file into hidden input when browser allows it
-        const imageInput = document.getElementById('imageInput');
-        if (imageInput) {
-            try {
-                const dataTransfer = new DataTransfer();
-                dataTransfer.items.add(file);
-                imageInput.files = dataTransfer.files;
-            } catch (_err) {
-                // Some browsers block programmatic assignment to input.files
-            }
-        }
-
-        handleFile(file);
+        handleFiles(Array.from(files));
         return;
     }
 
-    // Fallback for some browsers: read first file from DataTransfer items
+    // Fallback for some browsers: read from DataTransfer items
     if (dt.items && dt.items.length > 0) {
+        const picked = [];
         for (let i = 0; i < dt.items.length; i++) {
             const item = dt.items[i];
             if (item.kind === 'file') {
                 const file = item.getAsFile();
-                if (file) {
-                    handleFile(file);
-                    return;
-                }
+                if (file) picked.push(file);
             }
+        }
+        if (picked.length > 0) {
+            handleFiles(picked);
         }
     }
 }
 
 function handleImageSelect(event) {
-    const file = event.target.files[0];
-    if (file) {
-        handleFile(file);
+    const list = event.target && event.target.files ? Array.from(event.target.files) : [];
+    if (list.length > 0) {
+        handleFiles(list);
+    }
+    if (event.target) {
+        event.target.value = '';
     }
 }
 
 function handleFile(file) {
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-        showAlert('Please select a valid image file.', 'danger');
+    if (file) handleFiles([file]);
+}
+
+function renderMultiPreviewStrip() {
+    const strip = document.getElementById('multiPreviewStrip');
+    const badge = document.getElementById('multiImageCountBadge');
+    const addMoreBtn = document.getElementById('addMoreImagesBtn');
+    const previewImg = document.getElementById('previewImg');
+    if (badge) {
+        badge.textContent = `${selectedImageFiles.length} / 3 images`;
+    }
+    if (addMoreBtn) {
+        addMoreBtn.disabled = selectedImageFiles.length >= 3;
+    }
+    if (previewImg && selectedImagePreviews.length > 0) {
+        previewImg.src = selectedImagePreviews[0].src;
+        previewImg.dataset.fileName = selectedImagePreviews[0].name;
+    }
+    if (!strip) return;
+    if (selectedImagePreviews.length <= 1) {
+        strip.innerHTML = '';
         return;
     }
+    strip.innerHTML = selectedImagePreviews.map((item, idx) => `
+        <div class="position-relative border rounded p-1 bg-white shadow-sm" style="width: 78px;">
+            <img src="${item.src}" alt="${escapeHtml(item.name)}" class="rounded" style="width: 68px; height: 56px; object-fit: cover; cursor: pointer;" onclick="selectMainPreview(${idx})">
+            <button type="button" class="btn btn-danger btn-sm position-absolute top-0 end-0 py-0 px-1" style="font-size: 0.68rem; line-height: 1.2;" onclick="removeSelectedImage(${idx})" aria-label="Remove image ${idx + 1}">&times;</button>
+        </div>
+    `).join('');
+}
 
-    // Validate file size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-        showAlert('Image size should be less than 10MB.', 'warning');
+window.selectMainPreview = function (idx) {
+    const previewImg = document.getElementById('previewImg');
+    const item = selectedImagePreviews[idx];
+    if (previewImg && item) {
+        previewImg.src = item.src;
+        previewImg.dataset.fileName = item.name;
+    }
+};
+
+window.removeSelectedImage = function (idx) {
+    selectedImageFiles.splice(idx, 1);
+    selectedImagePreviews.splice(idx, 1);
+    if (selectedImageFiles.length === 0) {
+        resetUpload();
         return;
     }
+    selectedImageFile = selectedImageFiles[0];
+    selectedImageName = selectedImageFiles.map(f => f.name).join(', ');
+    updateSelectedFileLabel(`${selectedImageFiles.length} image(s): ${selectedImageName}`);
+    renderMultiPreviewStrip();
+};
 
-    selectedImageFile = file;
-    selectedImageName = file.name || 'uploaded-image.jpg';
-    updateSelectedFileLabel(selectedImageName);
-    updatePredictReadiness(true, 'Image ready for analysis');
+function handleFiles(fileList) {
+    const valid = [];
+    for (const file of fileList) {
+        if (!file.type.startsWith('image/')) {
+            showAlert('Please select valid image files only.', 'danger');
+            continue;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            showAlert('Each image size should be less than 10MB.', 'warning');
+            continue;
+        }
+        valid.push(file);
+    }
+    if (!valid.length) return;
 
-    // Display image preview
-    displayImagePreview(file);
+    const slotsLeft = Math.max(0, 3 - selectedImageFiles.length);
+    if (slotsLeft === 0) {
+        showAlert('Maximum 3 leaf photos allowed. Remove one to add another.', 'info');
+        return;
+    }
+    const toAdd = valid.slice(0, slotsLeft);
+    if (valid.length > slotsLeft) {
+        showAlert('Using the first 3 selected leaf photos.', 'info');
+    }
+
+    toAdd.forEach((f) => selectedImageFiles.push(f));
+    selectedImageFile = selectedImageFiles[0];
+    selectedImageName = selectedImageFiles.map(f => f.name || 'leaf.jpg').join(', ');
+    updateSelectedFileLabel(`${selectedImageFiles.length} / 3: ${selectedImageName}`);
+    updatePredictReadiness(true, `${selectedImageFiles.length} leaf photo(s) ready`);
+
+    toAdd.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            selectedImagePreviews.push({ name: file.name || 'leaf.jpg', src: e.target.result });
+            const previewImg = document.getElementById('previewImg');
+            const imagePreview = document.getElementById('imagePreview');
+            const uploadArea = document.getElementById('uploadArea');
+            const cardBody = document.querySelector('.card-body');
+
+            imagePreview.style.opacity = '1';
+            imagePreview.style.transform = '';
+            if (cardBody) {
+                cardBody.style.opacity = '1';
+                cardBody.style.transform = '';
+            }
+            if (selectedImagePreviews.length === 1 && previewImg) {
+                previewImg.style.opacity = '0';
+                previewImg.style.transform = 'scale(0.8)';
+                previewImg.src = e.target.result;
+                previewImg.dataset.fileName = file.name || 'leaf.jpg';
+                if (previewRevealTimer !== null) clearTimeout(previewRevealTimer);
+                previewRevealTimer = setTimeout(() => {
+                    previewRevealTimer = null;
+                    previewImg.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+                    previewImg.style.opacity = '1';
+                    previewImg.style.transform = 'scale(1)';
+                }, 100);
+            }
+            imagePreview.classList.remove('d-none');
+            uploadArea.classList.add('d-none');
+            imagePreview.classList.add('fade-in');
+            renderMultiPreviewStrip();
+        };
+        reader.readAsDataURL(file);
+    });
 }
 
 function updateSelectedFileLabel(fileName) {
@@ -823,10 +928,13 @@ function resetUpload() {
     // Clear file input
     if (imageInput) imageInput.value = '';
     selectedImageFile = null;
+    selectedImageFiles = [];
+    selectedImagePreviews = [];
     selectedImageName = 'uploaded-image.jpg';
     lastAnalyzedImageSrc = '';
     lastAnalyzedImageName = '';
     updateSelectedFileLabel('');
+    renderMultiPreviewStrip();
     setPredictBusy(false);
     updatePredictReadiness(false, 'Upload a leaf image to start analysis');
 
@@ -886,12 +994,14 @@ function resetUpload() {
 
 async function handlePrediction() {
     const imageInput = document.getElementById('imageInput');
-    let file = (imageInput && imageInput.files && imageInput.files[0]) ? imageInput.files[0] : selectedImageFile;
+    let filesToSend = selectedImageFiles.length > 0
+        ? selectedImageFiles.slice(0, 3)
+        : ((imageInput && imageInput.files && imageInput.files.length > 0) ? Array.from(imageInput.files).slice(0, 3) : (selectedImageFile ? [selectedImageFile] : []));
     const knowPlantName = document.getElementById('knowPlantName');
     const plantType = document.getElementById('plantType');
 
     // Final fallback: if a preview exists, reconstruct a File from preview data URL
-    if (!file) {
+    if (filesToSend.length === 0) {
         const previewImg = document.getElementById('previewImg');
         const imagePreview = document.getElementById('imagePreview');
         const previewVisible = imagePreview && !imagePreview.classList.contains('d-none');
@@ -900,15 +1010,17 @@ async function handlePrediction() {
                 const response = await fetch(previewImg.src);
                 const blob = await response.blob();
                 const filename = previewImg.dataset.fileName || selectedImageName || 'uploaded-image.jpg';
-                file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
-                selectedImageFile = file;
+                const fallbackFile = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+                filesToSend = [fallbackFile];
+                selectedImageFile = fallbackFile;
+                selectedImageFiles = [fallbackFile];
             } catch (_err) {
-                // keep file as null; normal warning below will show
+                // keep empty; normal warning below will show
             }
         }
     }
 
-    if (!file) {
+    if (filesToSend.length === 0) {
         showAlert('Please select an image first.', 'warning');
         return;
     }
@@ -916,7 +1028,9 @@ async function handlePrediction() {
     const previewImg = document.getElementById('previewImg');
     if (previewImg && previewImg.src) {
         lastAnalyzedImageSrc = previewImg.src;
-        lastAnalyzedImageName = previewImg.dataset.fileName || selectedImageName || 'leaf-image.jpg';
+        lastAnalyzedImageName = filesToSend.length > 1
+            ? `${filesToSend.length} leaf images (${filesToSend.map(f => f.name).join(', ')})`
+            : (previewImg.dataset.fileName || filesToSend[0].name || 'leaf-image.jpg');
     }
 
     try {
@@ -924,7 +1038,8 @@ async function handlePrediction() {
         // Show loading state
         showLoading();
         const formData = new FormData();
-        formData.append('image', file);
+        filesToSend.forEach(f => formData.append('images', f));
+        formData.append('image', filesToSend[0]);
         const activeLang = window.CropI18n ? window.CropI18n.getCurrentLanguage() : 'en';
         formData.append('language', activeLang);
 
@@ -1215,6 +1330,7 @@ function createResultsHTML(result) {
         top3_disease_info,
         differential_note,
         tta_applied,
+        images_analyzed,
         ai_help,
         ai_unknown_diagnosis,
         cnn_prediction,
@@ -1590,6 +1706,7 @@ function createResultsHTML(result) {
                         <span class="result-badge ${confidenceBadgeClass}">${escapeHtml(confidenceLabel)}</span>
                         <span class="result-badge">${escapeHtml(uiT('lbl_method', 'Method:'))} ${escapeHtml(inferenceMethod)}</span>
                         ${tta_applied ? `<span class="result-badge good">${escapeHtml(uiT('lbl_multi_view_tta', 'Multi-view TTA'))}</span>` : ''}
+                        ${Number(images_analyzed) > 1 ? `<span class="result-badge good">${escapeHtml(uiT('lbl_images_fused', '{n} leaf photos fused').replace('{n}', images_analyzed))}</span>` : ''}
                         ${diseaseData.urgency ? `<span class="result-badge">${escapeHtml(uiT('lbl_urgency', 'Urgency'))}: ${escapeHtml(diseaseData.urgency)}</span>` : ''}
                     </div>
                     <h4 class="h5 ${statusClass}">${predictionName}</h4>
@@ -2066,18 +2183,20 @@ function setupLanguageControls() {
 function formatBotMarkdown(text) {
     const escaped = escapeHtml(text || '');
     return escaped
+        .replace(/^###\s+(.+)$/gm, '<strong class="d-block mt-2">$1</strong>')
+        .replace(/^##\s+(.+)$/gm, '<strong class="d-block mt-2">$1</strong>')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.+?)\*/g, '<em>$1</em>')
         .replace(/\n- /g, '<br>&bull; ')
         .replace(/\n/g, '<br>');
 }
 
-function appendChatMessage(role, text) {
+function appendChatMessage(role, text, engineLabel = '') {
     const container = document.getElementById('chatMessages');
     if (!container) return;
     const div = document.createElement('div');
     div.className = `chat-msg ${role === 'user' ? 'chat-bubble-user' : 'chat-bubble-bot'}`;
-    const author = role === 'user' ? 'You' : 'AgriBot AI';
+    const author = role === 'user' ? 'You' : (engineLabel ? `AgriBot AI (${engineLabel})` : 'AgriBot AI');
     const icon = role === 'user' ? 'fa-user' : 'fa-robot';
     div.innerHTML = `
         <div class="chat-author"><i class="fas ${icon} me-1" aria-hidden="true"></i>${escapeHtml(author)}</div>
@@ -2085,6 +2204,13 @@ function appendChatMessage(role, text) {
     `;
     container.appendChild(div);
     container.scrollTop = container.scrollHeight;
+}
+
+function updateAiEngineBadge(label) {
+    const badge = document.getElementById('aiEngineBadge');
+    if (badge && label) {
+        badge.textContent = `AI: ${label}`;
+    }
 }
 
 function renderChatSuggestions(suggestions) {
@@ -2103,6 +2229,13 @@ async function sendAgriBotMessage(messageText, silentEmpty = false) {
         appendChatMessage('user', trimmed);
     }
 
+    let provider = 'auto';
+    let apiKey = '';
+    try {
+        provider = localStorage.getItem('cropAiProvider') || 'auto';
+        apiKey = localStorage.getItem('cropAiApiKey') || '';
+    } catch (_) {}
+
     try {
         const resp = await fetch('/api/chat', {
             method: 'POST',
@@ -2110,12 +2243,21 @@ async function sendAgriBotMessage(messageText, silentEmpty = false) {
             body: JSON.stringify({
                 message: trimmed,
                 language: lang,
-                context: lastPredictionContext || {}
+                context: lastPredictionContext || {},
+                history: chatHistory.slice(-8),
+                provider: provider,
+                api_key: apiKey
             })
         });
         const data = await resp.json();
         if (resp.ok && data.success) {
-            appendChatMessage('bot', data.reply);
+            if (data.engine_label) updateAiEngineBadge(data.engine_label);
+            appendChatMessage('bot', data.reply, !silentEmpty ? (data.engine_label || '') : '');
+            if (!silentEmpty && trimmed && data.reply) {
+                chatHistory.push({ role: 'user', content: trimmed });
+                chatHistory.push({ role: 'assistant', content: data.reply });
+                if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
+            }
             if (Array.isArray(data.suggested_followups)) {
                 renderChatSuggestions(data.suggested_followups);
             }
@@ -2131,6 +2273,46 @@ function setupAgriBot() {
     const form = document.getElementById('chatForm');
     const input = document.getElementById('chatInput');
     const suggestionsBox = document.getElementById('chatSuggestions');
+    const toggleBtn = document.getElementById('toggleAiSettingsBtn');
+    const drawer = document.getElementById('aiSettingsDrawer');
+    const providerSelect = document.getElementById('aiProviderSelect');
+    const keyInput = document.getElementById('aiApiKeyInput');
+    const saveAiBtn = document.getElementById('saveAiSettingsBtn');
+
+    try {
+        if (providerSelect) providerSelect.value = localStorage.getItem('cropAiProvider') || 'auto';
+        if (keyInput) keyInput.value = localStorage.getItem('cropAiApiKey') || '';
+    } catch (_) {}
+
+    if (toggleBtn && drawer) {
+        toggleBtn.addEventListener('click', () => {
+            drawer.classList.toggle('d-none');
+        });
+    }
+    if (saveAiBtn) {
+        saveAiBtn.addEventListener('click', async () => {
+            const p = providerSelect ? providerSelect.value : 'auto';
+            const k = keyInput ? keyInput.value.trim() : '';
+            try {
+                localStorage.setItem('cropAiProvider', p);
+                localStorage.setItem('cropAiApiKey', k);
+            } catch (_) {}
+            if (drawer) drawer.classList.add('d-none');
+            const label = p === 'gemini' && k ? 'Gemini 2.5 Flash' : (p === 'groq' && k ? 'Groq Llama-3.3-70B' : 'Auto / Local Qwen2.5');
+            updateAiEngineBadge(label);
+            showAlert('AI assistant settings saved.', 'success');
+        });
+    }
+
+    fetch('/api/chat/status').then(r => r.ok ? r.json() : null).then(d => {
+        if (d && d.success && d.label) {
+            let p = 'auto', k = '';
+            try { p = localStorage.getItem('cropAiProvider') || 'auto'; k = localStorage.getItem('cropAiApiKey') || ''; } catch (_) {}
+            if (p === 'gemini' && k) updateAiEngineBadge('Gemini 2.5 Flash');
+            else if (p === 'groq' && k) updateAiEngineBadge('Groq Llama-3.3-70B');
+            else updateAiEngineBadge(d.label);
+        }
+    }).catch(() => {});
 
     if (form && input) {
         form.addEventListener('submit', (e) => {

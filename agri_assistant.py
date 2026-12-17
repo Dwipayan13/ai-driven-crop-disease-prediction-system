@@ -5,8 +5,31 @@ and multilingual responses (en, hi, bn, es, fr, ta, te, mr) without external API
 """
 
 import math
+import os
 import re
+import threading
 from collections import Counter
+import requests
+
+try:
+    from llama_cpp import Llama
+except Exception:
+    Llama = None
+
+LANG_FULL_NAMES = {
+    "en": "English",
+    "hi": "Hindi (हिन्दी)",
+    "bn": "Bengali (বাংলা)",
+    "es": "Spanish (Español)",
+    "fr": "French (Français)",
+    "ta": "Tamil (தமிழ்)",
+    "te": "Telugu (తెలుగు)",
+    "mr": "Marathi (मराठी)",
+}
+
+_LOCAL_LLM_LOCK = threading.Lock()
+_LOCAL_LLM = None
+_LOCAL_LLM_PATH = None
 
 SUPPORTED_LANGUAGES = ("en", "hi", "bn", "es", "fr", "ta", "te", "mr")
 
@@ -470,11 +493,244 @@ class AgriAssistant:
         clean = [str(x).strip() for x in (items or []) if str(x).strip()]
         return "\n".join(f"- {item}" for item in clean[:max_items])
 
-    def reply(self, message: str, lang: str = "en", context: dict = None) -> dict:
+    @staticmethod
+    def _get_local_llm():
+        """Lazily load local GGUF LLM (Qwen2.5-0.5B-Instruct) when installed."""
+        global _LOCAL_LLM, _LOCAL_LLM_PATH
+        model_path = os.environ.get("LOCAL_LLM_PATH", "models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf")
+        if Llama is None or not os.path.exists(model_path):
+            return None
+        if _LOCAL_LLM is not None and _LOCAL_LLM_PATH == model_path:
+            return _LOCAL_LLM
+        with _LOCAL_LLM_LOCK:
+            if _LOCAL_LLM is not None and _LOCAL_LLM_PATH == model_path:
+                return _LOCAL_LLM
+            try:
+                _LOCAL_LLM = Llama(
+                    model_path=model_path,
+                    n_ctx=2048,
+                    n_threads=max(2, min(6, (os.cpu_count() or 4))),
+                    verbose=False,
+                )
+                _LOCAL_LLM_PATH = model_path
+                return _LOCAL_LLM
+            except Exception as exc:
+                print(f"Warning: Local LLM init failed: {exc}")
+                return None
+
+    def get_engine_status(self, provider: str = "auto", api_key: str = None) -> dict:
+        """Report which AI chat backend will handle open-ended queries."""
+        prov = (provider or "auto").strip().lower()
+        key = (api_key or "").strip()
+        gem_key = key if (key and prov in ("auto", "gemini")) else os.environ.get("GEMINI_API_KEY", "").strip()
+        groq_key = key if (key and prov == "groq") else os.environ.get("GROQ_API_KEY", "").strip()
+        local_path = os.environ.get("LOCAL_LLM_PATH", "models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf")
+        has_local = bool(Llama is not None and os.path.exists(local_path))
+
+        active = "offline_rag"
+        label = "Offline Agronomy RAG"
+        if prov == "gemini" and gem_key:
+            active, label = "gemini-2.5-flash", "Gemini 2.5 Flash"
+        elif prov == "groq" and groq_key:
+            active, label = "groq-llama-3.3", "Groq Llama-3.3-70B"
+        elif prov == "auto":
+            if gem_key:
+                active, label = "gemini-2.5-flash", "Gemini 2.5 Flash"
+            elif groq_key:
+                active, label = "groq-llama-3.3", "Groq Llama-3.3-70B"
+            elif has_local:
+                active, label = "qwen2.5-0.5b-local", "Local AI (Qwen2.5-0.5B)"
+        elif prov == "local" and has_local:
+            active, label = "qwen2.5-0.5b-local", "Local AI (Qwen2.5-0.5B)"
+
+        return {
+            "active_engine": active,
+            "label": label,
+            "gemini_configured": bool(gem_key),
+            "groq_configured": bool(groq_key),
+            "local_llm_available": has_local,
+        }
+
+    def _build_grounding_context(self, lang: str, context: dict, target_key: str, target_info: dict, search_hits: list) -> str:
+        blocks = []
+        if context and context.get("predicted_class"):
+            cls = str(context.get("predicted_class"))
+            conf = round(float(context.get("confidence") or 0.0) * 100, 1)
+            blocks.append(f"Active leaf scan: {cls} (confidence {conf}%, uncertain={bool(context.get('is_uncertain'))})")
+            top3 = context.get("top3_predictions") or []
+            if top3:
+                top_str = ", ".join(f"{t.get('class')}: {round(float(t.get('confidence') or 0)*100,1)}%" for t in top3[:3])
+                blocks.append(f"Top-3 model candidates: {top_str}")
+            hi = context.get("health_indicators") or {}
+            if hi:
+                blocks.append(
+                    f"Leaf telemetry: green_dominance={round(float(hi.get('green_dominance',0))*100,1)}%, "
+                    f"edge_density={round(float(hi.get('edge_density',0))*100,1)}%"
+                )
+
+        docs_to_include = []
+        if target_key and isinstance(target_info, dict):
+            docs_to_include.append((target_key, target_info))
+        else:
+            for _sc, mk, minfo in (search_hits or [])[:2]:
+                if isinstance(minfo, dict):
+                    docs_to_include.append((mk, minfo))
+
+        for dk, info in docs_to_include[:2]:
+            name = info.get("name", dk)
+            agent = info.get("causal_agent", "")
+            urg = info.get("urgency", "")
+            sym = "; ".join((info.get("symptoms") or [])[:3])
+            trt = "; ".join((info.get("targeted_control") or info.get("treatment") or [])[:3])
+            org = "; ".join((info.get("organic_management") or [])[:3])
+            prev = "; ".join((info.get("prevention") or [])[:3])
+            blocks.append(
+                f"Database guide [{name}] (key={dk}, agent={agent}, urgency={urg}): "
+                f"Symptoms: {sym}. Treatment: {trt}. Organic: {org}. Prevention: {prev}."
+            )
+        return "\n".join(blocks)
+
+    @staticmethod
+    def _call_gemini(api_key: str, system_prompt: str, messages: list) -> str:
+        contents = []
+        for m in messages:
+            role = "model" if m["role"] == "assistant" else "user"
+            contents.append({"role": role, "parts": [{"text": m["content"]}]})
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        resp = requests.post(
+            url,
+            json={
+                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "contents": contents,
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 480},
+            },
+            timeout=25,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        cands = data.get("candidates") or []
+        parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
+        return "".join(p.get("text", "") for p in parts).strip()
+
+    @staticmethod
+    def _call_groq(api_key: str, system_prompt: str, messages: list) -> str:
+        full_msgs = [{"role": "system", "content": system_prompt}] + messages
+        resp = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                "messages": full_msgs,
+                "temperature": 0.4,
+                "max_tokens": 480,
+            },
+            timeout=25,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        choices = data.get("choices") or []
+        return (choices[0].get("message", {}).get("content", "") if choices else "").strip()
+
+    def _generate_llm_reply(
+        self,
+        msg: str,
+        lang: str,
+        context: dict,
+        target_key: str,
+        target_info: dict,
+        search_hits: list,
+        history: list,
+        provider: str,
+        api_key: str,
+    ):
+        """Try Gemini -> Groq -> Local Qwen2.5 LLM. Returns (reply_text, engine_id) or (None, None)."""
+        status = self.get_engine_status(provider=provider, api_key=api_key)
+        engine = status["active_engine"]
+        if engine == "offline_rag":
+            return None, None
+
+        lang_name = LANG_FULL_NAMES.get(lang, "English")
+        grounding = self._build_grounding_context(lang, context, target_key, target_info, search_hits)
+        target_label = target_info.get("name", "") if isinstance(target_info, dict) else ""
+        disease_rule = f"Explicitly refer to the condition by its exact name '{target_label}' in your answer. " if target_label else ""
+        system_prompt = (
+            f"You are AgriBot, an expert agronomist and crop plant doctor helping farmers. "
+            f"Always respond clearly in {lang_name}. {disease_rule}"
+            f"Answer the user's exact question naturally and helpfully—do not just repeat fixed templates, and if they ask for organic options, avoid recommending synthetic chemical fungicides. "
+            f"Use the scan & database facts below when relevant, and give practical, safe farming guidance. Finish your sentences cleanly.\n\n"
+            + (f"Context & Agronomy Facts:\n{grounding}" if grounding else f"Supported CNN crops: {', '.join(self.trained_crops)}")
+        )
+
+        clean_history = []
+        if isinstance(history, list):
+            for h in history[-6:]:
+                if isinstance(h, dict) and h.get("role") in ("user", "assistant") and str(h.get("content") or "").strip():
+                    clean_history.append({"role": h["role"], "content": str(h["content"]).strip()[:600]})
+        messages = clean_history + [{"role": "user", "content": msg}]
+
+        prov = (provider or "auto").strip().lower()
+        key = (api_key or "").strip()
+        gem_key = key if (key and prov in ("auto", "gemini")) else os.environ.get("GEMINI_API_KEY", "").strip()
+        groq_key = key if (key and prov == "groq") else os.environ.get("GROQ_API_KEY", "").strip()
+
+        if engine == "gemini-2.5-flash" and gem_key:
+            try:
+                out = self._call_gemini(gem_key, system_prompt, messages)
+                if out:
+                    return out, "gemini-2.5-flash"
+            except Exception as exc:
+                print(f"Warning: Gemini API chat error: {exc}")
+
+        if engine == "groq-llama-3.3" and groq_key:
+            try:
+                out = self._call_groq(groq_key, system_prompt, messages)
+                if out:
+                    return out, "groq-llama-3.3"
+            except Exception as exc:
+                print(f"Warning: Groq API chat error: {exc}")
+
+        # Local offline GGUF Qwen2.5-0.5B-Instruct fallback
+        # Note: Qwen2.5-0.5B handles English/Spanish/French fluently; for Indic scripts when a DB match exists
+        # we pair RAG-translated precision unless user asks an open-ended general question.
+        llm = self._get_local_llm()
+        if llm is not None and (lang in ("en", "es", "fr") or target_info is None):
+            try:
+                # For local 0.5B, ask in clear English if Indic prompt has no API key so reply stays accurate & non-repetitive
+                local_sys = system_prompt
+                if lang in ("hi", "bn", "ta", "te", "mr"):
+                    local_sys = (
+                        f"You are AgriBot, an expert agronomist. {disease_rule}"
+                        "Reply concisely in clear, simple English answering the farmer's exact question using these facts:\n" + grounding
+                    )
+                local_msgs = [{"role": "system", "content": local_sys}] + messages[-4:]
+                out = llm.create_chat_completion(
+                    messages=local_msgs,
+                    max_tokens=340,
+                    temperature=0.35,
+                    repeat_penalty=1.15,
+                )
+                text = (out["choices"][0]["message"]["content"] or "").strip()
+                if text:
+                    return text, "qwen2.5-0.5b-local"
+            except Exception as exc:
+                print(f"Warning: Local LLM inference error: {exc}")
+
+        return None, None
+
+    def reply(
+        self,
+        message: str,
+        lang: str = "en",
+        context: dict = None,
+        history: list = None,
+        provider: str = "auto",
+        api_key: str = None,
+    ) -> dict:
         lang = lang if lang in SUPPORTED_LANGUAGES else "en"
         ph = UI_PHRASES[lang]
         rl = REPLY_LABELS.get(lang, REPLY_LABELS["en"])
         msg = (message or "").strip()
+        engine_info = self.get_engine_status(provider=provider, api_key=api_key)
         if not msg:
             return {
                 "reply": ph["greeting"],
@@ -482,6 +738,8 @@ class AgriAssistant:
                 "intent": "greeting",
                 "matched_diseases": [],
                 "suggested_followups": ph["suggestions"],
+                "engine": engine_info["active_engine"],
+                "engine_label": engine_info["label"],
             }
 
         tokens = _tokenize(msg)
@@ -551,6 +809,46 @@ class AgriAssistant:
             target_info = self.knowledge[ctx_cls]
             used_context = True
 
+        # Try true Generative AI (Gemini -> Groq -> Local Qwen2.5 LLM) for open-ended & conversational Q&A
+        ai_reply, ai_engine = self._generate_llm_reply(
+            msg=msg,
+            lang=lang,
+            context=context,
+            target_key=target_key,
+            target_info=target_info,
+            search_hits=search_hits,
+            history=history or [],
+            provider=provider,
+            api_key=api_key,
+        )
+        if ai_reply:
+            matched_list = []
+            for _sc, mk, minfo in search_hits[:3]:
+                matched_list.append({
+                    "key": mk,
+                    "name": self._tr(minfo.get("name", mk), lang),
+                    "crop": mk.split("___")[0].replace("_", " ") if "___" in mk else minfo.get("crop_type", ""),
+                    "urgency": ph["urgency_labels"].get(str(minfo.get("urgency", "Medium")), self._tr(minfo.get("urgency", "Medium"), lang)),
+                })
+            if not matched_list and target_key and isinstance(target_info, dict):
+                urg_raw = str(target_info.get("urgency", "Medium"))
+                matched_list.append({
+                    "key": target_key,
+                    "name": self._tr(target_info.get("name", target_key), lang),
+                    "crop": target_key.split("___")[0].replace("_", " ") if "___" in target_key else "",
+                    "urgency": ph["urgency_labels"].get(urg_raw, self._tr(urg_raw, lang)),
+                })
+            return {
+                "reply": ai_reply,
+                "language": lang,
+                "intent": intent,
+                "active_disease": target_key,
+                "matched_diseases": matched_list,
+                "suggested_followups": ph["suggestions"],
+                "engine": ai_engine,
+                "engine_label": self.get_engine_status(provider=provider, api_key=api_key)["label"],
+            }
+
         if target_info is None:
             return {
                 "reply": ph["not_found"],
@@ -558,6 +856,8 @@ class AgriAssistant:
                 "intent": "not_found",
                 "matched_diseases": [],
                 "suggested_followups": ph["suggestions"],
+                "engine": "offline_rag",
+                "engine_label": "Offline Agronomy RAG",
             }
 
         raw_name = target_info.get("name", target_key.replace("___", " - ").replace("_", " "))
@@ -698,4 +998,6 @@ class AgriAssistant:
             "active_disease": target_key,
             "matched_diseases": matched_list,
             "suggested_followups": ph["suggestions"],
+            "engine": "offline_rag",
+            "engine_label": "Offline Agronomy RAG",
         }

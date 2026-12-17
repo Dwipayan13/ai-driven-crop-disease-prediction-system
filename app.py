@@ -42,12 +42,14 @@ trained_model_class_names = None
 crop_type_to_indices = None  # Mapping: crop_type -> list of class indices
 model_input_size = (224, 224)  # Updated dynamically after model load
 model_preprocess_mode = 'simple_01'  # one of: simple_01, mobilenet_v2, efficientnet_builtin
+pre_expand_model = None
+pre_expand_index_map = {}
 
 # Inference tuning knobs
-TEMPERATURE = float(os.environ.get("PRED_TEMPERATURE", "1.15"))  # >1 softens overconfident logits
+TEMPERATURE = float(os.environ.get("PRED_TEMPERATURE", "1.05"))  # >1 softens overconfident logits
 UNKNOWN_CONF_THRESHOLD = float(os.environ.get("UNKNOWN_CONF_THRESHOLD", "0.45"))
-UNKNOWN_MARGIN_THRESHOLD = float(os.environ.get("UNKNOWN_MARGIN_THRESHOLD", "0.12"))
-CROP_ROUTING_MIN_PROB = float(os.environ.get("CROP_ROUTING_MIN_PROB", "0.55"))
+UNKNOWN_MARGIN_THRESHOLD = float(os.environ.get("UNKNOWN_MARGIN_THRESHOLD", "0.10"))
+CROP_ROUTING_MIN_PROB = float(os.environ.get("CROP_ROUTING_MIN_PROB", "0.52"))
 SIMILARITY_MIN_SCORE = float(os.environ.get("SIMILARITY_MIN_SCORE", "0.55"))
 SIMILARITY_OVERRIDE_SCORE = float(os.environ.get("SIMILARITY_OVERRIDE_SCORE", "0.70"))
 
@@ -1078,7 +1080,7 @@ def build_crop_type_mapping():
 
 def load_crop_disease_model():
     """Load the pre-trained crop disease prediction model"""
-    global model, class_names, class_name_mapping, trained_model_class_names, model_input_size, model_preprocess_mode
+    global model, class_names, class_name_mapping, trained_model_class_names, model_input_size, model_preprocess_mode, pre_expand_model, pre_expand_index_map
     try:
         # First, try to load the trained model
         trained_model_path = 'models/trained_crop_disease_model.h5'
@@ -1169,6 +1171,39 @@ def load_crop_disease_model():
 
                 # Ensure we have enriched disease details for all classes
                 ensure_extended_disease_info_json()
+
+                # Optionally load 38-class PlantVillage specialist for dual-model field stabilization
+                pre_expand_model = None
+                pre_expand_index_map = {}
+                pre_path = 'models/trained_crop_disease_model.pre_expand.h5'
+                if len(class_names) > 38 and os.path.exists(pre_path):
+                    try:
+                        pre_m = tf.keras.models.load_model(pre_path, compile=False)
+                        if int(pre_m.output_shape[-1]) == 38:
+                            pv_38_sorted = [
+                                'Apple___Apple_scab', 'Apple___Black_rot', 'Apple___Cedar_apple_rust', 'Apple___healthy',
+                                'Blueberry___healthy', 'Cherry___Powdery_mildew', 'Cherry___healthy',
+                                'Corn___Cercospora_leaf_spot Gray_leaf_spot', 'Corn___Common_rust', 'Corn___Northern_Leaf_Blight', 'Corn___healthy',
+                                'Grape___Black_rot', 'Grape___Esca_(Black_Measles)', 'Grape___Leaf_blight_(Isariopsis_Leaf_Spot)', 'Grape___healthy',
+                                'Orange___Haunglongbing_(Citrus_greening)', 'Peach___Bacterial_spot', 'Peach___healthy',
+                                'Pepper,_bell___Bacterial_spot', 'Pepper,_bell___healthy', 'Potato___Early_blight', 'Potato___Late_blight', 'Potato___healthy',
+                                'Raspberry___healthy', 'Soybean___healthy', 'Squash___Powdery_mildew',
+                                'Strawberry___Leaf_scorch', 'Strawberry___healthy', 'Tomato___Bacterial_spot', 'Tomato___Early_blight',
+                                'Tomato___Late_blight', 'Tomato___Leaf_Mold', 'Tomato___Septoria_leaf_spot',
+                                'Tomato___Spider_mites Two-spotted_spider_mite', 'Tomato___Target_Spot',
+                                'Tomato___Tomato_Yellow_Leaf_Curl_Virus', 'Tomato___Tomato_mosaic_virus', 'Tomato___healthy'
+                            ]
+                            cur_idx_by_name = {cname: i for i, cname in enumerate(class_names)}
+                            idx_map = {}
+                            for p_idx, p_name in enumerate(pv_38_sorted):
+                                if p_name in cur_idx_by_name:
+                                    idx_map[p_idx] = cur_idx_by_name[p_name]
+                            if len(idx_map) == 38:
+                                pre_expand_model = pre_m
+                                pre_expand_index_map = idx_map
+                                print("Loaded 38-class PlantVillage specialist for dual-model ensemble boost")
+                    except Exception as pre_err:
+                        print(f"Optional pre-expand specialist skipped: {pre_err}")
                 
                 return True
             except Exception as e:
@@ -1619,8 +1654,8 @@ def predict_disease(image, plant_type=None):
         base_predictions = model.predict(processed_image, verbose=0)
         probs = base_predictions[0].copy()  # copy to modify
 
-        # Accuracy boost: batched 4-view test-time augmentation when confidence is moderate/low
-        # or top1-top2 margin is narrow (original + hflip + 88% center crop + flipped crop).
+        # Accuracy boost: batched 5-view test-time augmentation when confidence is moderate/low
+        # or top1-top2 margin is narrow (original + hflip + 88% crop + flipped crop + 65% inner leaf ROI).
         sorted_raw = np.sort(probs)[::-1]
         initial_conf = float(sorted_raw[0])
         initial_margin = float(sorted_raw[0] - sorted_raw[1]) if len(sorted_raw) > 1 else initial_conf
@@ -1630,15 +1665,43 @@ def predict_disease(image, plant_type=None):
             src = np.array(image.convert('RGB'))
             h, w = src.shape[:2]
             ch, cw = max(1, int(h * 0.88)), max(1, int(w * 0.88))
-            y0 = max(0, (h - ch) // 2)
-            x0 = max(0, (w - cw) // 2)
-            cropped = src[y0:y0 + ch, x0:x0 + cw]
-            aug_c = preprocess_rgb_array(cropped)
+            y0, x0 = max(0, (h - ch) // 2), max(0, (w - cw) // 2)
+            aug_c = preprocess_rgb_array(src[y0:y0 + ch, x0:x0 + cw])
             aug_ch = np.flip(aug_c, axis=2)
-            tta_batch = np.vstack([aug_h, aug_c, aug_ch])
-            tta_preds = model.predict(tta_batch, batch_size=3, verbose=0)
-            probs = (0.40 * probs) + (0.20 * tta_preds[0]) + (0.25 * tta_preds[1]) + (0.15 * tta_preds[2])
+            ch2, cw2 = max(1, int(h * 0.65)), max(1, int(w * 0.65))
+            y2, x2 = max(0, (h - ch2) // 2), max(0, (w - cw2) // 2)
+            aug_inner = preprocess_rgb_array(src[y2:y2 + ch2, x2:x2 + cw2])
+            tta_batch = np.vstack([aug_h, aug_c, aug_ch, aug_inner])
+            tta_preds = model.predict(tta_batch, batch_size=4, verbose=0)
+            probs = (
+                (0.36 * probs)
+                + (0.18 * tta_preds[0])
+                + (0.20 * tta_preds[1])
+                + (0.12 * tta_preds[2])
+                + (0.14 * tta_preds[3])
+            )
             tta_applied = True
+
+        # Dual-model ensemble stabilization when field photos of PlantVillage crops look spread out
+        if pre_expand_model is not None and pre_expand_index_map and float(np.max(probs)) < 0.72:
+            try:
+                p38 = pre_expand_model.predict(processed_image, verbose=0)[0]
+                p38_aligned = np.zeros_like(probs)
+                for p_i, c_i in pre_expand_index_map.items():
+                    p38_aligned[c_i] = float(p38[p_i])
+                pv_total = float(np.sum(p38_aligned))
+                pv_top = float(np.max(p38))
+                if pv_top >= 0.40 and pv_total > 0:
+                    # Only blend on the PlantVillage classes if the specialist has strong signal vs uncertain 64-class
+                    if pv_top > float(np.max(probs)) + 0.08:
+                        probs = (0.52 * probs) + (0.48 * p38_aligned)
+                    else:
+                        probs = (0.70 * probs) + (0.30 * p38_aligned)
+                    s_sum = float(np.sum(probs))
+                    if s_sum > 1e-6:
+                        probs = probs / s_sum
+            except Exception as ens_err:
+                print(f"Dual-model blend skipped: {ens_err}")
 
         # Confidence calibration
         probs = apply_temperature_to_probs(probs, TEMPERATURE)
@@ -1716,6 +1779,33 @@ def predict_disease(image, plant_type=None):
                 print(f"Warning: Unknown plant type '{plant_type_normalized}'. Available: {supported}")
                 print("  Will use all 38 classes (lower accuracy)")
         
+        # Compute leaf telemetry up-front for spotless-foliage healthy calibration & leaf gating
+        analysis_result = real_time_image_analysis(img_array, 'pending', 0.5)
+        indicators = analysis_result.get('health_indicators', {}) if isinstance(analysis_result, dict) else {}
+        green_dom = float(indicators.get('green_dominance', 0.0))
+        green_ratio = float(indicators.get('green_ratio', 0.0))
+        edge_density = float(indicators.get('edge_density', 0.0))
+        color_variance = float(indicators.get('color_variance', 0.0))
+        brightness = float(indicators.get('brightness', 0.0))
+        contrast = float(indicators.get('contrast', 0.0))
+        brown_red_ratio = float(indicators.get('brown_red_ratio', 0.0))
+        face_count = int(indicators.get('face_count', 0))
+
+        # Calibrate healthy vs lesion classes inside the winning crop when foliage is spotless lush green
+        if green_ratio >= 0.72 and brown_red_ratio <= 1.50 and edge_density <= 0.075 and face_count == 0:
+            prelim_idx = int(np.argmax(probs))
+            prelim_label = idx_to_label(prelim_idx)
+            prelim_crop = prelim_label.split('___')[0] if '___' in prelim_label else ''
+            healthy_key = f"{prelim_crop}___healthy" if prelim_crop else ''
+            if healthy_key:
+                for idx_candidate in range(len(probs)):
+                    if idx_to_label(idx_candidate) == healthy_key and probs[idx_candidate] >= 0.15:
+                        probs[idx_candidate] = float(probs[idx_candidate]) * 2.2
+                        s_norm = float(np.sum(probs))
+                        if s_norm > 1e-6:
+                            probs = probs / s_norm
+                        break
+
         predicted_class_idx = np.argmax(probs)
         model_confidence = float(probs[predicted_class_idx])
         
@@ -1735,24 +1825,29 @@ def predict_disease(image, plant_type=None):
             }
             for idx in top3_indices
         ]
-        # Better uncertainty signal: low confidence OR tiny top1-top2 margin
+        # Better uncertainty signal: check both class confidence and crop-family clarity
+        # so clear-crop cases (e.g., Corn disease with 2 close sister candidates) aren't erased to Unknown.
         top1_conf = float(probs[top3_indices[0]])
         top2_conf = float(probs[top3_indices[1]]) if len(top3_indices) > 1 else 0.0
         prediction_margin = top1_conf - top2_conf
         class_conf_threshold = float(CLASS_CONF_THRESHOLDS.get(cnn_prediction, UNKNOWN_CONF_THRESHOLD))
-        is_uncertain = (model_confidence < class_conf_threshold) or (prediction_margin < UNKNOWN_MARGIN_THRESHOLD)
-
-        # Real-time image analysis used for confidence/context + non-leaf gating.
-        analysis_result = real_time_image_analysis(img_array, cnn_prediction, model_confidence)
-        indicators = analysis_result.get('health_indicators', {}) if isinstance(analysis_result, dict) else {}
-        green_dom = float(indicators.get('green_dominance', 0.0))
-        green_ratio = float(indicators.get('green_ratio', 0.0))
-        edge_density = float(indicators.get('edge_density', 0.0))
-        color_variance = float(indicators.get('color_variance', 0.0))
-        brightness = float(indicators.get('brightness', 0.0))
-        contrast = float(indicators.get('contrast', 0.0))
-        brown_red_ratio = float(indicators.get('brown_red_ratio', 0.0))
-        face_count = int(indicators.get('face_count', 0))
+        top_crop_key = cnn_prediction.split('___')[0] if '___' in cnn_prediction else ''
+        best_crop_prob_val = max(crop_scores.values()) if crop_scores else model_confidence
+        same_crop_top2 = bool(
+            len(top3_indices) > 1
+            and top_crop_key
+            and idx_to_label(int(top3_indices[1])).startswith(top_crop_key + '___')
+        )
+        if crop_filter_applied:
+            is_uncertain = model_confidence < 0.25
+        elif model_confidence < 0.28:
+            is_uncertain = True
+        elif same_crop_top2 and best_crop_prob_val >= 0.50:
+            is_uncertain = False
+        else:
+            is_uncertain = (model_confidence < class_conf_threshold and best_crop_prob_val < 0.52) or (
+                prediction_margin < UNKNOWN_MARGIN_THRESHOLD and best_crop_prob_val < 0.48
+            )
 
         # Leaf-validation model (local, no API):
         # combines color coverage + texture + brightness + face rejection.
@@ -1838,7 +1933,8 @@ def predict_disease(image, plant_type=None):
             'crop_vote_details': crop_vote_details,
             'real_time_analysis': analysis_result,
             'similarity_prediction': similarity_label,
-            'similarity_score': float(similarity_result.get('similarity_score', 0.0)) if similarity_result else None
+            'similarity_score': float(similarity_result.get('similarity_score', 0.0)) if similarity_result else None,
+            '_probs_vector': probs.tolist(),
         }
         if plant_type_warning:
             result['plant_type_warning'] = plant_type_warning
@@ -1851,6 +1947,132 @@ def predict_disease(image, plant_type=None):
         import traceback
         traceback.print_exc()
         return {'error': str(e)}
+
+
+def predict_multiple_diseases(images, plant_type=None):
+    """Run disease prediction over 1-3 leaf images and fuse probabilities weighted by leaf quality."""
+    if not images:
+        return {'error': 'No images provided'}
+    if len(images) == 1:
+        res = predict_disease(images[0], plant_type)
+        if isinstance(res, dict) and 'error' not in res:
+            res.pop('_probs_vector', None)
+            res['images_analyzed'] = 1
+        return res
+
+    per_results = []
+    weights = []
+    non_leaf_candidate = None
+    for img in images[:3]:
+        res = predict_disease(img, plant_type)
+        if not isinstance(res, dict) or 'error' in res:
+            continue
+        if not bool(res.get('likely_leaf', True)):
+            if non_leaf_candidate is None:
+                non_leaf_candidate = res
+            continue
+        q = assess_image_quality(img)
+        issues = q.get('issues') or []
+        q_factor = max(0.5, 1.0 - 0.15 * len(issues))
+        w = (0.55 + 0.10 * float(res.get('leaf_score', 4))) * q_factor
+        per_results.append(res)
+        weights.append(w)
+
+    if not per_results:
+        if non_leaf_candidate is not None:
+            return non_leaf_candidate
+        return {'error': 'Prediction failed on all uploaded images'}
+
+    if len(per_results) == 1:
+        only = dict(per_results[0])
+        only.pop('_probs_vector', None)
+        only['images_analyzed'] = 1
+        return only
+
+    # Fuse aligned class probability vectors across valid leaf views
+    vec_len = len(per_results[0].get('_probs_vector') or [])
+    if vec_len == 0:
+        best = dict(per_results[int(np.argmax(weights))])
+        best.pop('_probs_vector', None)
+        best['images_analyzed'] = len(per_results)
+        return best
+
+    fused_probs = np.zeros(vec_len, dtype=np.float64)
+    total_w = float(sum(weights)) or 1.0
+    for res, w in zip(per_results, weights):
+        pv = res.get('_probs_vector')
+        if pv and len(pv) == vec_len:
+            fused_probs += (w / total_w) * np.array(pv, dtype=np.float64)
+
+    fsum = float(np.sum(fused_probs))
+    if fsum > 1e-6:
+        fused_probs /= fsum
+
+    def _idx_label(idx: int) -> str:
+        if class_name_mapping:
+            if idx in class_name_mapping:
+                return class_name_mapping[idx]
+            if str(idx) in class_name_mapping:
+                return class_name_mapping[str(idx)]
+        if trained_model_class_names and idx < len(trained_model_class_names):
+            return trained_model_class_names[idx]
+        return class_names[idx] if idx < len(class_names) else 'Unknown'
+
+    top3_idx = np.argsort(fused_probs)[::-1][:3]
+    top_idx = int(top3_idx[0])
+    fused_cls = _idx_label(top_idx)
+    fused_conf = float(fused_probs[top_idx])
+    top2_conf = float(fused_probs[int(top3_idx[1])]) if len(top3_idx) > 1 else 0.0
+    margin = fused_conf - top2_conf
+
+    # Pick sharpest/highest-weight leaf result as telemetry carrier
+    best_res = dict(per_results[int(np.argmax(weights))])
+    best_res.pop('_probs_vector', None)
+    detected_crop = fused_cls.split('___')[0] if '___' in fused_cls else ''
+    top_crop_key = detected_crop
+    crop_sum = 0.0
+    if crop_type_to_indices:
+        norm_c = normalize_plant_name(detected_crop) if detected_crop else ''
+        for idx in crop_type_to_indices.get(norm_c, []):
+            if idx < len(fused_probs):
+                crop_sum += float(fused_probs[idx])
+    else:
+        crop_sum = fused_conf
+
+    same_crop_top2 = bool(len(top3_idx) > 1 and top_crop_key and _idx_label(int(top3_idx[1])).startswith(top_crop_key + '___'))
+    if best_res.get('crop_filter_applied'):
+        is_uncertain = fused_conf < 0.25
+    elif fused_conf < 0.28:
+        is_uncertain = True
+    elif same_crop_top2 and crop_sum >= 0.50:
+        is_uncertain = False
+    else:
+        thr = float(CLASS_CONF_THRESHOLDS.get(fused_cls, UNKNOWN_CONF_THRESHOLD))
+        is_uncertain = (fused_conf < thr and crop_sum < 0.52) or (margin < UNKNOWN_MARGIN_THRESHOLD and crop_sum < 0.48)
+
+    best_res.update({
+        'class': fused_cls,
+        'cnn_prediction': fused_cls,
+        'confidence': fused_conf,
+        'cnn_confidence': fused_conf,
+        'crop_type': detected_crop,
+        'top3_predictions': [
+            {'class': _idx_label(int(i)), 'confidence': float(fused_probs[int(i)])}
+            for i in top3_idx
+        ],
+        'is_uncertain': bool(is_uncertain),
+        'prediction_margin': float(margin),
+        'method': f"multi_image_fusion_{len(per_results)}",
+        'tta_applied': any(bool(r.get('tta_applied')) for r in per_results),
+        'images_analyzed': len(per_results),
+        'health_analysis': {
+            'health_score': 0.8 if 'healthy' in fused_cls.lower() else 0.2,
+            'is_healthy': 'healthy' in fused_cls.lower(),
+            'is_diseased': 'healthy' not in fused_cls.lower(),
+            'confidence': fused_conf,
+        },
+    })
+    return best_res
 
 def intelligent_disease_prediction(img_array, model_predictions, plant_type=None):
     """Advanced intelligent disease prediction using real photo similarity"""
@@ -2401,19 +2623,26 @@ def predict():
     try:
         ensure_model_loaded()
 
-        if 'image' not in request.files:
+        uploaded_files = [
+            f for f in (request.files.getlist('images') or request.files.getlist('image'))
+            if f and f.filename != ''
+        ][:3]
+        if not uploaded_files:
             return jsonify({'error': 'No image file provided'}), 400
-        
-        file = request.files['image']
-        if file.filename == '':
-            return jsonify({'error': 'No image file selected'}), 400
-        
-        # Read and process the image
-        image, decode_err = _decode_uploaded_image(file)
-        if decode_err:
-            return decode_err
 
-        # Image quality gate
+        images = []
+        last_decode_err = None
+        for f in uploaded_files:
+            img, decode_err = _decode_uploaded_image(f)
+            if decode_err:
+                last_decode_err = decode_err
+            else:
+                images.append(img)
+        if not images:
+            return last_decode_err
+
+        image = images[0]
+        # Image quality gate on primary image
         quality = assess_image_quality(image)
         
         # Get plant type and UI language from form data
@@ -2433,8 +2662,8 @@ def predict():
         # Check if user wants to save image to database (default: True if confidence high)
         save_to_db = request.form.get('save_to_database', 'true').lower() == 'true'
         
-        # Make prediction
-        intelligent_prediction = predict_disease(image, plant_type)
+        # Make prediction (supports 1 to 3 uploaded leaf photos seamlessly)
+        intelligent_prediction = predict_multiple_diseases(images, plant_type)
         
         if intelligent_prediction is None or 'error' in intelligent_prediction:
             error_msg = intelligent_prediction.get('error', 'Prediction failed') if intelligent_prediction else 'Prediction failed'
@@ -2592,6 +2821,8 @@ def predict():
                 response['method'] = intelligent_prediction['method']
             if 'tta_applied' in intelligent_prediction:
                 response['tta_applied'] = intelligent_prediction['tta_applied']
+            if 'images_analyzed' in intelligent_prediction:
+                response['images_analyzed'] = intelligent_prediction['images_analyzed']
             
             if 'plant_type' in intelligent_prediction:
                 response['plant_type'] = intelligent_prediction['plant_type']
@@ -2725,15 +2956,36 @@ def get_agri_assistant():
 
 @app.route('/api/chat', methods=['POST'])
 def api_chat():
-    """Offline AI assistant endpoint ("AgriBot") with multilingual & diagnosis context."""
+    """Hybrid generative AI assistant endpoint ("AgriBot") with Gemini/Groq/Local-Qwen2.5 & offline RAG."""
     try:
         payload = request.get_json(silent=True) or {}
         message = str(payload.get('message') or '').strip()
         lang = str(payload.get('language') or payload.get('lang') or 'en').strip().lower()
         context = payload.get('context') if isinstance(payload.get('context'), dict) else {}
+        history = payload.get('history') if isinstance(payload.get('history'), list) else []
+        provider = str(payload.get('provider') or 'auto').strip().lower()
+        api_key = str(payload.get('api_key') or '').strip() or None
         assistant = get_agri_assistant()
-        result = assistant.reply(message, lang=lang, context=context)
+        result = assistant.reply(
+            message,
+            lang=lang,
+            context=context,
+            history=history,
+            provider=provider,
+            api_key=api_key,
+        )
         return jsonify({'success': True, **result})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/chat/status', methods=['GET'])
+def api_chat_status():
+    """Return active AI engine availability for AgriBot."""
+    try:
+        provider = str(request.args.get('provider') or 'auto').strip().lower()
+        assistant = get_agri_assistant()
+        return jsonify({'success': True, **assistant.get_engine_status(provider=provider)})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
@@ -2877,24 +3129,31 @@ def analyze_image():
     try:
         ensure_model_loaded()
 
-        if 'image' not in request.files:
+        uploaded_files = [
+            f for f in (request.files.getlist('images') or request.files.getlist('image'))
+            if f and f.filename != ''
+        ][:3]
+        if not uploaded_files:
             return jsonify({'error': 'No image file provided'}), 400
-        
-        file = request.files['image']
-        if file.filename == '':
-            return jsonify({'error': 'No image file selected'}), 400
-        
-        # Read and process the image
-        image, decode_err = _decode_uploaded_image(file)
-        if decode_err:
-            return decode_err
 
+        images = []
+        last_decode_err = None
+        for f in uploaded_files:
+            img, decode_err = _decode_uploaded_image(f)
+            if decode_err:
+                last_decode_err = decode_err
+            else:
+                images.append(img)
+        if not images:
+            return last_decode_err
+
+        image = images[0]
         quality = assess_image_quality(image)
         plant_type = request.form.get('plant_type', '').strip() or None
         lang = (request.form.get('language') or request.args.get('language') or 'en').strip().lower()
         
-        # Get prediction
-        intelligent_prediction = predict_disease(image, plant_type)
+        # Get prediction across 1-3 uploaded images
+        intelligent_prediction = predict_multiple_diseases(images, plant_type)
         
         if intelligent_prediction is None or 'error' in intelligent_prediction:
             error_msg = intelligent_prediction.get('error', 'Prediction failed') if intelligent_prediction else 'Prediction failed'
