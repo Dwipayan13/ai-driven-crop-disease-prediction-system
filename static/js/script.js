@@ -764,14 +764,7 @@ function displayImagePreview(file) {
 }
 
 function resetUpload() {
-    lastPredictionContext = {
-        predicted_class: result.prediction || null,
-        confidence: result.confidence || 0,
-        is_uncertain: Boolean(result.is_uncertain),
-        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
-        health_indicators: result.real_time_analysis?.health_indicators || {}
-    };
-
+    lastPredictionContext = null;
     clearPendingUiTimers();
     stopSpeechSummary();
     const imagePreview = document.getElementById('imagePreview');
@@ -901,11 +894,10 @@ async function handlePrediction() {
         lastAnalyzedImageName = previewImg.dataset.fileName || selectedImageName || 'leaf-image.jpg';
     }
 
-    setPredictBusy(true);
-    // Show loading state
-    showLoading();
-
     try {
+        setPredictBusy(true);
+        // Show loading state
+        showLoading();
         const formData = new FormData();
         formData.append('image', file);
 
@@ -954,14 +946,6 @@ async function handlePrediction() {
 }
 
 function showLoading() {
-    lastPredictionContext = {
-        predicted_class: result.prediction || null,
-        confidence: result.confidence || 0,
-        is_uncertain: Boolean(result.is_uncertain),
-        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
-        health_indicators: result.real_time_analysis?.health_indicators || {}
-    };
-
     clearPendingUiTimers();
     const loading = document.getElementById('loading');
     const imagePreview = document.getElementById('imagePreview');
@@ -1128,14 +1112,7 @@ function displayResults(result) {
 }
 
 function displayInvalidImageCard(result) {
-    lastPredictionContext = {
-        predicted_class: result.prediction || null,
-        confidence: result.confidence || 0,
-        is_uncertain: Boolean(result.is_uncertain),
-        top3_predictions: Array.isArray(result.top3_predictions) ? result.top3_predictions : [],
-        health_indicators: result.real_time_analysis?.health_indicators || {}
-    };
-
+    lastPredictionContext = null;
     clearPendingUiTimers();
     const resultsDiv = document.getElementById('results');
     const predictionResult = document.getElementById('predictionResult');
