@@ -2528,7 +2528,31 @@ function setupAuthAndHistory() {
     const adminOtpReqForm = document.getElementById('adminOtpRequestForm');
     const adminOtpVerifyForm = document.getElementById('adminOtpVerifyForm');
     const adminOtpStatus = document.getElementById('adminOtpStatus');
-    const resetAdminOtpBtn = document.getElementById('resetAdminOtpBtn');
+
+    document.addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('.toggle-password-btn');
+        if (!toggleBtn) return;
+        const targetId = toggleBtn.getAttribute('data-target');
+        const inputEl = targetId ? document.getElementById(targetId) : null;
+        if (!inputEl) return;
+        const showing = inputEl.type === 'text';
+        inputEl.type = showing ? 'password' : 'text';
+        toggleBtn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+        toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        const icon = toggleBtn.querySelector('i');
+        if (icon) {
+            icon.classList.toggle('fa-eye', showing);
+            icon.classList.toggle('fa-eye-slash', !showing);
+        }
+    });
+
+    const authTabs = document.getElementById('authTabs');
+    if (authTabs) {
+        authTabs.addEventListener('shown.bs.tab', () => {
+            const errBox = document.getElementById('authErrorAlert');
+            if (errBox) errBox.classList.add('d-none');
+        });
+    }
 
     if (adminOtpReqForm) {
         adminOtpReqForm.addEventListener('submit', async (e) => {
@@ -2551,11 +2575,7 @@ function setupAuthAndHistory() {
                         adminOtpStatus.textContent = data.message || 'Verification code sent to your Gmail.';
                         adminOtpStatus.classList.remove('d-none');
                     }
-                    if (adminOtpVerifyForm) {
-                        adminOtpVerifyForm.classList.remove('d-none');
-                        document.getElementById('adminOtpInput')?.focus();
-                    }
-                    adminOtpReqForm.classList.add('d-none');
+                    document.getElementById('adminOtpInput')?.focus();
                 } else if (errBox) {
                     errBox.textContent = data.error || 'Could not send verification code.';
                     errBox.classList.remove('d-none');
@@ -2577,21 +2597,9 @@ function setupAuthAndHistory() {
             const email = document.getElementById('adminEmailInput')?.value.trim() || '';
             const code = document.getElementById('adminOtpInput')?.value.trim() || '';
             await handleAuthSubmit('/api/auth/admin/verify-code', { email, code }, adminOtpVerifyForm);
-            if (currentUser && currentUser.is_admin) {
-                adminOtpVerifyForm.classList.add('d-none');
-                if (adminOtpReqForm) adminOtpReqForm.classList.remove('d-none');
-                if (adminOtpStatus) adminOtpStatus.classList.add('d-none');
+            if (currentUser && currentUser.is_admin && adminOtpStatus) {
+                adminOtpStatus.classList.add('d-none');
             }
-        });
-    }
-
-    if (resetAdminOtpBtn) {
-        resetAdminOtpBtn.addEventListener('click', () => {
-            if (adminOtpVerifyForm) adminOtpVerifyForm.classList.add('d-none');
-            if (adminOtpReqForm) adminOtpReqForm.classList.remove('d-none');
-            if (adminOtpStatus) adminOtpStatus.classList.add('d-none');
-            const errBox = document.getElementById('authErrorAlert');
-            if (errBox) errBox.classList.add('d-none');
         });
     }
 
