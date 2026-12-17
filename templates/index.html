@@ -6,7 +6,7 @@
     <title>AI Crop Disease Predictor</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/style.css') }}?v=1.3" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}?v=1.4" rel="stylesheet">
 </head>
 <body>
     <a href="#predict" class="skip-to-content">Skip to disease predictor</a>
@@ -22,21 +22,26 @@
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 workspace-nav-pills">
                     <li class="nav-item">
-                        <a class="nav-link" href="#home" data-i18n="nav_home">Home</a>
+                        <a class="nav-link active-nav" href="#predict" data-workspace-tab="predict">
+                            <i class="fas fa-microscope me-1" aria-hidden="true"></i><span data-i18n="nav_predict">Diagnose</span>
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#predict" data-i18n="nav_predict">Predict</a>
+                        <a class="nav-link" href="#assistant" data-workspace-tab="assistant">
+                            <i class="fas fa-robot me-1" aria-hidden="true"></i><span data-i18n="nav_assistant">AgriBot AI</span>
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#assistant" data-i18n="nav_assistant">AgriBot AI</a>
+                        <a class="nav-link" href="#library" data-workspace-tab="library">
+                            <i class="fas fa-book-medical me-1" aria-hidden="true"></i><span data-i18n="nav_library">Database</span>
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#library" data-i18n="nav_library">Database</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#about" data-i18n="nav_about">About</a>
+                        <a class="nav-link" href="#about" data-workspace-tab="about">
+                            <i class="fas fa-circle-info me-1" aria-hidden="true"></i><span data-i18n="nav_about">About</span>
+                        </a>
                     </li>
                     <li class="nav-item d-flex flex-wrap align-items-center gap-2 ms-lg-3 mt-2 mt-lg-0" role="group" aria-label="Language and accessibility display options">
                         <label for="languageSelector" class="visually-hidden">Language</label>
@@ -51,10 +56,10 @@
                             <option value="mr">मराठी (Marathi)</option>
                         </select>
                         <button type="button" id="toggleContrastBtn" class="btn btn-sm btn-outline-light a11y-toggle-btn" aria-pressed="false" title="Toggle high contrast mode">
-                            <i class="fas fa-adjust me-1" aria-hidden="true"></i><span data-i18n="btn_contrast">High Contrast</span>
+                            <i class="fas fa-adjust me-1" aria-hidden="true"></i><span class="d-none d-xl-inline" data-i18n="btn_contrast">Contrast</span>
                         </button>
                         <button type="button" id="toggleLargeTextBtn" class="btn btn-sm btn-outline-light a11y-toggle-btn" aria-pressed="false" title="Toggle larger readable text">
-                            <i class="fas fa-text-height me-1" aria-hidden="true"></i><span data-i18n="btn_large_text">Larger Text</span>
+                            <i class="fas fa-text-height me-1" aria-hidden="true"></i><span class="d-none d-xl-inline" data-i18n="btn_large_text">Larger Text</span>
                         </button>
                     </li>
                 </ul>
@@ -62,37 +67,25 @@
         </div>
     </nav>
 
-    <main id="mainContent">
-    <!-- Hero Section -->
-    <section id="home" class="hero-section" aria-labelledby="heroHeading">
-        <div class="container">
-            <div class="row align-items-center min-vh-100">
-                <div class="col-lg-6">
-                    <h1 id="heroHeading" class="display-4 fw-bold text-white mb-4" data-i18n="hero_title">
-                        AI-Powered Crop Disease Detection
-                    </h1>
-                    <p class="lead text-white mb-4" data-i18n="hero_subtitle">
-                        Upload a photo of your crop and get instant AI-powered disease diagnosis with detailed pathogen, severity, multilingual guidance, and offline AgriBot Q&amp;A.
-                    </p>
-                    <a href="#predict" class="btn btn-light btn-lg">
-                        <i class="fas fa-camera me-2" aria-hidden="true"></i>
-                        <span data-i18n="hero_cta">Start Prediction</span>
-                    </a>
-                </div>
-                <div class="col-lg-6">
-                    <div class="hero-image" aria-hidden="true">
-                        <i class="fas fa-leaf fa-10x text-white opacity-75"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Prediction Section -->
-    <section id="predict" class="py-5" aria-labelledby="predictHeading">
+    <main id="mainContent" class="workspace-main">
+    <!-- Prediction Workspace (Default Active View) -->
+    <section id="predict" class="workspace-pane py-4" data-workspace="predict" aria-labelledby="predictHeading">
         <div class="container">
             <div class="row justify-content-center">
                 <div class="col-lg-10 col-xl-9">
+                    <div id="home" class="compact-hero-strip mb-3" aria-labelledby="heroHeading">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <h1 id="heroHeading" class="h4 fw-bold text-white mb-1" data-i18n="hero_title">AI-Powered Crop Disease Detection</h1>
+                                <p class="small text-white opacity-90 mb-0" data-i18n="predict_subtitle">Upload 1-3 clear leaf photos to get multi-view diagnosis, treatment steps, and AgriBot AI guidance.</p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <span class="hero-stat-pill"><i class="fas fa-leaf me-1" aria-hidden="true"></i>64 Conditions</span>
+                                <span class="hero-stat-pill"><i class="fas fa-seedling me-1" aria-hidden="true"></i>19+ Crops</span>
+                                <span class="hero-stat-pill"><i class="fas fa-language me-1" aria-hidden="true"></i>8 Languages</span>
+                            </div>
+                        </div>
+                    </div>
                     <div class="card shadow-lg border-0">
                         <div class="card-header bg-success text-white text-center">
                             <h2 id="predictHeading" class="h3 mb-0">
@@ -292,8 +285,8 @@
         </div>
     </section>
 
-    <!-- Offline AI Assistant Section (AgriBot) -->
-    <section id="assistant" class="py-5 bg-light" aria-labelledby="assistantHeading">
+    <!-- AgriBot AI Assistant Workspace (Also opens as a Floating Drawer from any tab) -->
+    <section id="assistant" class="workspace-pane workspace-pane-hidden py-4" data-workspace="assistant" aria-labelledby="assistantHeading">
         <div class="container">
             <div class="row justify-content-center">
                 <div class="col-lg-10 col-xl-9">
@@ -304,12 +297,18 @@
                                     <i class="fas fa-comments me-2" aria-hidden="true"></i>
                                     <span data-i18n="chat_heading">AgriBot — Real Generative AI Crop Assistant</span>
                                 </h2>
-                                <p class="small mb-0 opacity-75" data-i18n="chat_subtitle">Ask any farming, soil, pest, treatment, or leaf question in natural conversation—powered by Gemini/Groq API or local Qwen2.5 AI.</p>
+                                <p class="small mb-0 opacity-75 drawer-hide-sub" data-i18n="chat_subtitle">Ask any farming, soil, pest, treatment, or leaf question in natural conversation—powered by Gemini/Groq API or local Qwen2.5 AI.</p>
                             </div>
                             <div class="d-flex align-items-center gap-2">
                                 <span id="aiEngineBadge" class="badge bg-light text-success fw-semibold">AI: Checking...</span>
                                 <button type="button" id="toggleAiSettingsBtn" class="btn btn-sm btn-outline-light" title="Configure AI Model / API Key">
                                     <i class="fas fa-sliders-h me-1" aria-hidden="true"></i><span data-i18n="btn_ai_settings">AI Setup</span>
+                                </button>
+                                <button type="button" id="expandChatDrawerBtn" class="btn btn-sm btn-outline-light drawer-only-btn d-none" title="Open full AgriBot workspace">
+                                    <i class="fas fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" id="closeChatDrawerBtn" class="btn btn-sm btn-outline-light drawer-only-btn d-none" aria-label="Close AgriBot chat">
+                                    <i class="fas fa-times" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </div>
@@ -361,7 +360,7 @@
     </section>
 
     <!-- Crop & Disease Knowledge Base Explorer -->
-    <section id="library" class="py-5" aria-labelledby="libraryHeading">
+    <section id="library" class="workspace-pane workspace-pane-hidden py-4" data-workspace="library" aria-labelledby="libraryHeading">
         <div class="container">
             <div class="row justify-content-center">
                 <div class="col-lg-10 col-xl-9">
@@ -393,65 +392,66 @@
         </div>
     </section>
 
-    <!-- Features Section -->
-    <section class="py-5 bg-light" aria-label="Key features">
+    <!-- About & Capabilities Workspace -->
+    <section id="about" class="workspace-pane workspace-pane-hidden py-4" data-workspace="about" aria-labelledby="aboutHeading">
         <div class="container">
-            <div class="row text-center">
-                <div class="col-lg-4 mb-4">
-                    <div class="feature-card">
-                        <i class="fas fa-robot fa-3x text-success mb-3" aria-hidden="true"></i>
-                        <h3 class="h4">AI-Powered</h3>
-                        <p class="text-body-secondary">Multi-view deep learning inference with crop-aware filtering for higher accuracy</p>
+            <div class="row g-3 mb-4 text-center">
+                <div class="col-lg-4">
+                    <div class="card h-100 border-0 shadow-sm p-3">
+                        <div class="feature-card">
+                            <i class="fas fa-robot fa-2x text-success mb-2" aria-hidden="true"></i>
+                            <h3 class="h5">AI-Powered</h3>
+                            <p class="small text-body-secondary mb-0">Multi-view deep learning ensemble with crop-aware filtering and 1-3 leaf image fusion</p>
+                        </div>
                     </div>
                 </div>
-                <div class="col-lg-4 mb-4">
-                    <div class="feature-card">
-                        <i class="fas fa-clock fa-3x text-success mb-3" aria-hidden="true"></i>
-                        <h3 class="h4">Detailed Guidance</h3>
-                        <p class="text-body-secondary">Causal agent, urgency, leaf telemetry, differential clues, and treatment steps</p>
+                <div class="col-lg-4">
+                    <div class="card h-100 border-0 shadow-sm p-3">
+                        <div class="feature-card">
+                            <i class="fas fa-notes-medical fa-2x text-success mb-2" aria-hidden="true"></i>
+                            <h3 class="h5">Detailed Guidance</h3>
+                            <p class="small text-body-secondary mb-0">Causal agent, urgency, leaf telemetry, differential clues, and treatment plans</p>
+                        </div>
                     </div>
                 </div>
-                <div class="col-lg-4 mb-4">
-                    <div class="feature-card">
-                        <i class="fas fa-universal-access fa-3x text-success mb-3" aria-hidden="true"></i>
-                        <h3 class="h4">Accessible Design</h3>
-                        <p class="text-body-secondary">Keyboard navigation, screen-reader support, high contrast, larger text, and read-aloud mode</p>
+                <div class="col-lg-4">
+                    <div class="card h-100 border-0 shadow-sm p-3">
+                        <div class="feature-card">
+                            <i class="fas fa-universal-access fa-2x text-success mb-2" aria-hidden="true"></i>
+                            <h3 class="h5">Accessible Design</h3>
+                            <p class="small text-body-secondary mb-0">Keyboard navigation, 8 languages, high contrast, larger text, and read-aloud mode</p>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <!-- About Section -->
-    <section id="about" class="py-5" aria-labelledby="aboutHeading">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-8 mx-auto text-center">
-                    <h2 id="aboutHeading" class="mb-4">About Our AI System</h2>
-                    <p class="lead text-body-secondary">
-                        Our AI-powered crop disease prediction system uses deep learning with multi-view augmentation 
-                        to identify 64 plant health conditions across 19 leaf crops, backed by an 80+ disease knowledge base, 8 languages, and offline AgriBot Q&amp;A.
-                    </p>
-                    <div class="row mt-5">
-                        <div class="col-md-6">
-                            <h3 class="h5">Supported Crops</h3>
-                            <ul class="list-unstyled text-body-secondary">
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Rice, Wheat, Corn &amp; Cotton</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Mango, Banana, Apple &amp; Citrus</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Tomato, Potato &amp; Bell Pepper</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Grape, Cherry, Peach &amp; Strawberry</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Blueberry, Raspberry, Soybean &amp; Squash</li>
-                            </ul>
-                        </div>
-                        <div class="col-md-6">
-                            <h3 class="h5">Features</h3>
-                            <ul class="list-unstyled text-body-secondary">
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Multi-View Accuracy Boost</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Top-3 Differential Candidates</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Organic &amp; Targeted Care Plans</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Leaf Visual Telemetry</li>
-                                <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Camera &amp; Keyboard Accessible</li>
-                            </ul>
+            <div class="card border-0 shadow-sm p-4">
+                <div class="row">
+                    <div class="col-lg-10 mx-auto text-center">
+                        <h2 id="aboutHeading" class="h3 mb-3">About Our AI System</h2>
+                        <p class="text-body-secondary">
+                            Our AI-powered crop disease prediction system identifies 64 plant health conditions across 19+ leaf crops, backed by an 80+ disease knowledge base, 8 languages, and hybrid AgriBot AI Q&amp;A (Gemini/Groq API + local Qwen2.5).
+                        </p>
+                        <div class="row mt-4 text-start">
+                            <div class="col-md-6">
+                                <h3 class="h6 text-uppercase text-success fw-bold">Supported Crops</h3>
+                                <ul class="list-unstyled text-body-secondary small">
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Rice, Wheat, Corn &amp; Cotton</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Mango, Banana, Apple &amp; Citrus</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Tomato, Potato &amp; Bell Pepper</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Grape, Cherry, Peach &amp; Strawberry</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Blueberry, Raspberry, Soybean &amp; Squash</li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6">
+                                <h3 class="h6 text-uppercase text-success fw-bold">Key Features</h3>
+                                <ul class="list-unstyled text-body-secondary small">
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>1-3 Multi-Photo Leaf Fusion &amp; TTA</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Top-3 Differential Candidates</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Organic &amp; Targeted Care Plans</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Leaf Visual Telemetry Metrics</li>
+                                    <li><i class="fas fa-check text-success me-2" aria-hidden="true"></i>Camera &amp; Keyboard Accessible</li>
+                                </ul>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -459,6 +459,12 @@
         </div>
     </section>
     </main>
+
+    <!-- Floating AgriBot Button -->
+    <button type="button" id="agribotFab" class="btn btn-success agribot-fab shadow-lg" aria-label="Open AgriBot AI chat assistant">
+        <i class="fas fa-robot me-2" aria-hidden="true"></i>
+        <span data-i18n="fab_agribot">Ask AgriBot AI</span>
+    </button>
 
     <!-- Footer -->
     <footer class="bg-dark text-white py-4">
@@ -481,7 +487,7 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/i18n.js') }}?v=1.2"></script>
-    <script src="{{ url_for('static', filename='js/script.js') }}?v=1.7"></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}?v=1.3"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}?v=1.8"></script>
 </body>
 </html>

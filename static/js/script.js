@@ -82,16 +82,13 @@ function initializeApp() {
     // Set up event listeners
     setupEventListeners();
 
-    // Initialize smooth scrolling for navigation links
-    initializeSmoothScrolling();
+    // Initialize workspace tabs & floating drawer
+    setupWorkspaceTabs();
 
     // Initialize drag and drop functionality
     initializeDragAndDrop();
 
-    // Add fallback navigation
-    setupFallbackNavigation();
     setupBackToTop();
-    setupActiveNavState();
     updatePredictReadiness(false, 'Upload a leaf image to start analysis');
 
     // Keep plant-name option user-controlled
@@ -534,27 +531,131 @@ function setupEventListeners() {
     });
 }
 
-function initializeSmoothScrolling() {
-    // Smooth scrolling for navigation links
+let activeWorkspace = 'predict';
+
+function switchWorkspace(targetName, updateHash = true) {
+    const normalized = targetName === 'home' ? 'predict' : targetName;
+    const validTabs = ['predict', 'assistant', 'library', 'about'];
+    const workspace = validTabs.includes(normalized) ? normalized : 'predict';
+    activeWorkspace = workspace;
+
+    closeAgriBotDrawer(true);
+
+    document.querySelectorAll('.workspace-pane').forEach(pane => {
+        const isTarget = pane.id === workspace;
+        pane.classList.toggle('workspace-pane-hidden', !isTarget);
+        if (isTarget && pane.id === 'assistant') {
+            pane.classList.remove('assistant-drawer');
+        }
+    });
+
+    document.querySelectorAll('.nav-link[data-workspace-tab], .nav-link[href^="#"]').forEach(link => {
+        const tabName = link.getAttribute('data-workspace-tab') || (link.getAttribute('href') || '').replace('#', '');
+        if (validTabs.includes(tabName)) {
+            link.classList.toggle('active-nav', tabName === workspace);
+        }
+    });
+
+    const fab = document.getElementById('agribotFab');
+    if (fab) {
+        fab.classList.toggle('d-none', workspace === 'assistant');
+    }
+
+    const navCollapse = document.getElementById('navbarNav');
+    if (navCollapse && navCollapse.classList.contains('show') && window.bootstrap?.Collapse) {
+        window.bootstrap.Collapse.getOrCreateInstance(navCollapse, { toggle: false }).hide();
+    }
+
+    if (updateHash && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', `#${workspace}`);
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openAgriBotDrawer() {
+    const assistant = document.getElementById('assistant');
+    const chatInput = document.getElementById('chatInput');
+    const fab = document.getElementById('agribotFab');
+    if (!assistant) return;
+
+    if (activeWorkspace === 'assistant') {
+        if (chatInput) chatInput.focus();
+        return;
+    }
+
+    assistant.classList.remove('workspace-pane-hidden');
+    assistant.classList.add('assistant-drawer');
+    if (fab) fab.classList.add('d-none');
+
+    setTimeout(() => {
+        const container = document.getElementById('chatMessages');
+        if (container) container.scrollTop = container.scrollHeight;
+        if (chatInput) chatInput.focus();
+    }, 80);
+}
+
+function closeAgriBotDrawer(skipFocus = false) {
+    const assistant = document.getElementById('assistant');
+    const fab = document.getElementById('agribotFab');
+    if (!assistant) return;
+
+    const wasDrawer = assistant.classList.contains('assistant-drawer');
+    assistant.classList.remove('assistant-drawer');
+    if (activeWorkspace !== 'assistant') {
+        assistant.classList.add('workspace-pane-hidden');
+        if (fab) fab.classList.remove('d-none');
+    }
+    if (wasDrawer && !skipFocus && fab) {
+        fab.focus();
+    }
+}
+
+function setupWorkspaceTabs() {
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener('click', function (e) {
-            e.preventDefault();
-            const href = this.getAttribute('href');
-            const target = document.querySelector(href);
-
-            console.log('Navigation clicked:', href, 'Target found:', !!target);
-
-            if (target) {
-                target.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
-            } else {
-                console.error('Target element not found for:', href);
+            const href = (this.getAttribute('href') || '').trim();
+            const targetName = (this.getAttribute('data-workspace-tab') || href.replace('#', '')).trim();
+            if (['home', 'predict', 'assistant', 'library', 'about'].includes(targetName)) {
+                e.preventDefault();
+                switchWorkspace(targetName, true);
             }
         });
     });
+
+    const fab = document.getElementById('agribotFab');
+    if (fab) {
+        fab.addEventListener('click', openAgriBotDrawer);
+    }
+
+    const closeBtn = document.getElementById('closeChatDrawerBtn');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => closeAgriBotDrawer(false));
+    }
+
+    const expandBtn = document.getElementById('expandChatDrawerBtn');
+    if (expandBtn) {
+        expandBtn.addEventListener('click', () => switchWorkspace('assistant', true));
+    }
+
+    const initialHash = (window.location.hash || '').replace('#', '').trim();
+    if (['predict', 'assistant', 'library', 'about'].includes(initialHash)) {
+        switchWorkspace(initialHash, false);
+    } else {
+        switchWorkspace('predict', false);
+    }
+
+    window.addEventListener('hashchange', () => {
+        const nextHash = (window.location.hash || '').replace('#', '').trim();
+        if (['home', 'predict', 'assistant', 'library', 'about'].includes(nextHash)) {
+            switchWorkspace(nextHash, false);
+        }
+    });
 }
+
+function initializeSmoothScrolling() {}
+function setupFallbackNavigation() {}
+function setupActiveNavState() {}
 
 function initializeDragAndDrop() {
     const uploadArea = document.getElementById('uploadArea');
@@ -578,41 +679,6 @@ function initializeDragAndDrop() {
     uploadArea.addEventListener('drop', handleDrop, false);
 }
 
-function setupFallbackNavigation() {
-    // Add direct navigation handlers as fallback
-    const navLinks = {
-        'home': '#home',
-        'predict': '#predict',
-        'about': '#about'
-    };
-
-    // Add click handlers for navigation
-    document.addEventListener('click', function (e) {
-        const target = e.target;
-
-        // Check if it's a navigation link
-        if (target.classList.contains('nav-link') || target.closest('.nav-link')) {
-            const link = target.classList.contains('nav-link') ? target : target.closest('.nav-link');
-            const href = link.getAttribute('href');
-
-            if (href && href.startsWith('#')) {
-                e.preventDefault();
-                const targetElement = document.querySelector(href);
-
-                if (targetElement) {
-                    console.log('Fallback navigation to:', href);
-                    targetElement.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                } else {
-                    console.error('Fallback navigation failed - target not found:', href);
-                }
-            }
-        }
-    });
-}
-
 function setupBackToTop() {
     const btn = document.getElementById('backToTopBtn');
     if (!btn) return;
@@ -631,32 +697,6 @@ function setupBackToTop() {
     btn.addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-}
-
-function setupActiveNavState() {
-    const sections = ['home', 'predict', 'about'].map(id => document.getElementById(id)).filter(Boolean);
-    const links = Array.from(document.querySelectorAll('.nav-link[href^="#"]'));
-    if (!sections.length || !links.length) return;
-
-    const setActive = (id) => {
-        links.forEach(link => {
-            const href = link.getAttribute('href') || '';
-            link.classList.toggle('active-nav', href === `#${id}`);
-        });
-    };
-
-    const onScroll = () => {
-        let current = sections[0].id;
-        for (const sec of sections) {
-            if (window.scrollY + 140 >= sec.offsetTop) {
-                current = sec.id;
-            }
-        }
-        setActive(current);
-    };
-
-    window.addEventListener('scroll', onScroll);
-    onScroll();
 }
 
 function preventDefaults(e) {
@@ -1475,119 +1515,106 @@ function createResultsHTML(result) {
         `;
     };
 
-    const extraDetailsHTML = `
-        <div class="accordion mt-4 details-accordion" id="detailsAccordion">
-            <div class="accordion-item details-accordion-item">
-                <h2 class="accordion-header" id="headingMoreDetails">
-                    <button class="accordion-button collapsed details-accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMoreDetails" aria-expanded="false" aria-controls="collapseMoreDetails">
-                        <span class="details-accordion-icon">
-                            <i class="fas fa-notes-medical"></i>
-                        </span>
-                        <span class="ms-2">${escapeHtml(uiT('lbl_more_details', 'More details'))}</span>
-                        <span class="details-accordion-subtitle ms-2">${escapeHtml(uiT('lbl_more_details_sub', '(cause • spread • severity)'))}</span>
-                    </button>
-                </h2>
-                <div id="collapseMoreDetails" class="accordion-collapse collapse" aria-labelledby="headingMoreDetails" data-bs-parent="#detailsAccordion">
-                    <div class="accordion-body details-accordion-body">
-                        <div class="row g-3">
-                            <div class="col-lg-4">
-                                <div class="details-summary-card">
-                                    <div class="details-summary-title">${escapeHtml(uiT('lbl_quick_summary', 'Quick summary'))}</div>
-                                    <div class="details-pills">
-                                        <div class="details-pill">
-                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_crop', 'Crop'))}</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.crop_type || notAvailText)}</div>
-                                        </div>
-                                        <div class="details-pill">
-                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_causal_agent', 'Causal agent'))}</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.causal_agent || diseaseData.problem_type || notAvailText)}</div>
-                                        </div>
-                                        <div class="details-pill">
-                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_problem_type', 'Problem type'))}</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.problem_type || notAvailText)}</div>
-                                        </div>
-                                        <div class="details-pill">
-                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_severity', 'Severity'))}</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.severity || notAvailText)}</div>
-                                        </div>
-                                        <div class="details-pill">
-                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_action_urgency', 'Action urgency'))}</div>
-                                            <div class="details-pill-value">${escapeHtml(diseaseData.urgency || notAvailText)}</div>
-                                        </div>
-                                        <div class="details-pill">
-                                            <div class="details-pill-label">${escapeHtml(uiT('lbl_affected_parts', 'Affected parts'))}</div>
-                                            <div class="details-pill-value">${escapeHtml(Array.isArray(diseaseData.affected_parts) ? diseaseData.affected_parts.join(', ') : notAvailText)}</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-lg-8">
-                                <div class="details-section mb-3">
-                                    <div class="details-section-title"><i class="fas fa-search me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_diag_clues', 'Key visual diagnostic clues'))}</div>
-                                    <p class="details-section-text">${escapeHtml(diseaseData.differential_clues || notAvailText)}</p>
-                                </div>
-
-                                <div class="details-section mb-3">
-                                    <div class="details-section-title"><i class="fas fa-share-alt me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_spread', 'How it can spread'))}</div>
-                                    <p class="details-section-text">${escapeHtml(diseaseData.spread || notAvailText)}</p>
-                                </div>
-
-                                <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-cloud-sun-rain me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_favorable', 'Favorable conditions'))}</div>
-                                    <ul class="details-list">
-                                        ${toListHTML(diseaseData.favorable_conditions)}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <div class="col-lg-6">
-                                <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-seedling me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_organic', 'Cultural & organic steps'))}</div>
-                                    <ul class="details-list">
-                                        ${toListHTML(diseaseData.organic_management || diseaseData.quick_actions)}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <div class="col-lg-6">
-                                <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-flask me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_treatment', 'Targeted control'))}</div>
-                                    <ul class="details-list">
-                                        ${toListHTML(diseaseData.targeted_control || diseaseData.treatment)}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <div class="col-lg-6">
-                                <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-bolt me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_quick_actions', 'Quick actions (what to do now)'))}</div>
-                                    <ul class="details-list">
-                                        ${toListHTML(diseaseData.quick_actions)}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <div class="col-lg-6">
-                                <div class="details-section">
-                                    <div class="details-section-title"><i class="fas fa-user-md me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_when_help', 'When to seek expert help'))}</div>
-                                    <ul class="details-list">
-                                        ${toListHTML(diseaseData.when_to_seek_help)}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <div class="col-12">
-                                <div class="details-section details-section-danger">
-                                    <div class="details-section-title"><i class="fas fa-ban me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_do_not', 'What NOT to do'))}</div>
-                                    <ul class="details-list">
-                                        ${toListHTML(diseaseData.do_not)}
-                                    </ul>
-                                    ${diseaseData.note ? `<div class="details-note"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>${escapeHtml(diseaseData.note)}</div>` : ''}
-                                </div>
-                            </div>
+    const labDetailsGridHTML = `
+        <div class="row g-3 mt-2">
+            <div class="col-lg-4">
+                <div class="details-summary-card">
+                    <div class="details-summary-title">${escapeHtml(uiT('lbl_quick_summary', 'Quick summary'))}</div>
+                    <div class="details-pills">
+                        <div class="details-pill">
+                            <div class="details-pill-label">${escapeHtml(uiT('lbl_crop', 'Crop'))}</div>
+                            <div class="details-pill-value">${escapeHtml(diseaseData.crop_type || notAvailText)}</div>
+                        </div>
+                        <div class="details-pill">
+                            <div class="details-pill-label">${escapeHtml(uiT('lbl_causal_agent', 'Causal agent'))}</div>
+                            <div class="details-pill-value">${escapeHtml(diseaseData.causal_agent || diseaseData.problem_type || notAvailText)}</div>
+                        </div>
+                        <div class="details-pill">
+                            <div class="details-pill-label">${escapeHtml(uiT('lbl_problem_type', 'Problem type'))}</div>
+                            <div class="details-pill-value">${escapeHtml(diseaseData.problem_type || notAvailText)}</div>
+                        </div>
+                        <div class="details-pill">
+                            <div class="details-pill-label">${escapeHtml(uiT('lbl_severity', 'Severity'))}</div>
+                            <div class="details-pill-value">${escapeHtml(diseaseData.severity || notAvailText)}</div>
+                        </div>
+                        <div class="details-pill">
+                            <div class="details-pill-label">${escapeHtml(uiT('lbl_action_urgency', 'Action urgency'))}</div>
+                            <div class="details-pill-value">${escapeHtml(diseaseData.urgency || notAvailText)}</div>
+                        </div>
+                        <div class="details-pill">
+                            <div class="details-pill-label">${escapeHtml(uiT('lbl_affected_parts', 'Affected parts'))}</div>
+                            <div class="details-pill-value">${escapeHtml(Array.isArray(diseaseData.affected_parts) ? diseaseData.affected_parts.join(', ') : notAvailText)}</div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="details-section mb-3">
+                    <div class="details-section-title"><i class="fas fa-search me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_diag_clues', 'Key visual diagnostic clues'))}</div>
+                    <p class="details-section-text">${escapeHtml(diseaseData.differential_clues || notAvailText)}</p>
+                </div>
+
+                <div class="details-section mb-3">
+                    <div class="details-section-title"><i class="fas fa-share-alt me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_spread', 'How it can spread'))}</div>
+                    <p class="details-section-text">${escapeHtml(diseaseData.spread || notAvailText)}</p>
+                </div>
+
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-cloud-sun-rain me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_favorable', 'Favorable conditions'))}</div>
+                    <ul class="details-list">
+                        ${toListHTML(diseaseData.favorable_conditions)}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const careActionGridHTML = `
+        <div class="row g-3 mt-2">
+            <div class="col-lg-6">
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-seedling me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_organic', 'Cultural & organic steps'))}</div>
+                    <ul class="details-list">
+                        ${toListHTML(diseaseData.organic_management || diseaseData.quick_actions)}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-flask me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_treatment', 'Targeted control'))}</div>
+                    <ul class="details-list">
+                        ${toListHTML(diseaseData.targeted_control || diseaseData.treatment)}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-bolt me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_quick_actions', 'Quick actions (what to do now)'))}</div>
+                    <ul class="details-list">
+                        ${toListHTML(diseaseData.quick_actions)}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-user-md me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_when_help', 'When to seek expert help'))}</div>
+                    <ul class="details-list">
+                        ${toListHTML(diseaseData.when_to_seek_help)}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="details-section details-section-danger">
+                    <div class="details-section-title"><i class="fas fa-ban me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_do_not', 'What NOT to do'))}</div>
+                    <ul class="details-list">
+                        ${toListHTML(diseaseData.do_not)}
+                    </ul>
+                    ${diseaseData.note ? `<div class="details-note"><i class="fas fa-info-circle me-1" aria-hidden="true"></i>${escapeHtml(diseaseData.note)}</div>` : ''}
                 </div>
             </div>
         </div>
@@ -1687,7 +1714,6 @@ function createResultsHTML(result) {
                         </div>
                     `}
                 </div>
-                ${telemetryHTML}
             </div>
             <div class="col-lg-7">
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -1791,18 +1817,11 @@ function createResultsHTML(result) {
         ` : ''}
 
         ${feedbackBar}
-        
-        <div class="text-center mt-4">
-            <button class="btn btn-outline-success" onclick="resetUpload()">
-                <i class="fas fa-plus me-2"></i>
-                ${escapeHtml(uiT('btn_analyze_another', 'Analyze Another Image'))}
-            </button>
-        </div>
     `;
 
     return `
-        <div class="progressive-section">
-            <div class="confidence-band confidence-${confidenceTier}">
+        <div class="progressive-section d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="confidence-band confidence-${confidenceTier} mb-0">
                 <span class="confidence-pill">${escapeHtml(confidenceLabel)}</span>
                 <span class="confidence-meaning">${escapeHtml(confidenceMeaning)}</span>
             </div>
@@ -1811,50 +1830,68 @@ function createResultsHTML(result) {
             </div>
         </div>
 
-        ${uncertainMode ? `
-            <div class="progressive-section uncertain-card">
-                <div class="uncertain-title"><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_manual_review', 'Needs manual review'))}</div>
-                <div class="uncertain-text">${escapeHtml(uiT('msg_manual_review', 'Model confidence is low/uncertain. Upload 1-2 clearer images and verify before treatment decisions.'))}</div>
-            </div>
-        ` : ''}
+        <ul class="nav nav-pills nav-fill result-main-tabs mb-3" id="resultMainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="res-summary-tab" data-bs-toggle="tab" data-bs-target="#res-summary-pane" type="button" role="tab" aria-controls="res-summary-pane" aria-selected="true">
+                    <i class="fas fa-chart-pie me-1" aria-hidden="true"></i>${escapeHtml(uiT('tab_overview', 'Summary'))}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="res-care-tab" data-bs-toggle="tab" data-bs-target="#res-care-pane" type="button" role="tab" aria-controls="res-care-pane" aria-selected="false">
+                    <i class="fas fa-notes-medical me-1" aria-hidden="true"></i>${escapeHtml(uiT('tab_care_plan', 'Care Plan'))}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="res-telemetry-tab" data-bs-toggle="tab" data-bs-target="#res-telemetry-pane" type="button" role="tab" aria-controls="res-telemetry-pane" aria-selected="false">
+                    <i class="fas fa-microscope me-1" aria-hidden="true"></i>${escapeHtml(uiT('tab_leaf_details', 'Leaf & Details'))}
+                </button>
+            </li>
+        </ul>
 
-        ${aiHelpHTML}
-
-        <div class="progressive-section">
-            ${overviewHTML}
-        </div>
-
-        <div class="progressive-section d-flex flex-wrap gap-2 mt-3">
-            <button class="btn btn-sm btn-outline-success" type="button" onclick="openMoreDetails()">
-                <i class="fas fa-list-ul me-1"></i>${escapeHtml(uiT('btn_open_details', 'Open details'))}
-            </button>
-            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="jumpToCareSection()">
-                <i class="fas fa-stethoscope me-1"></i>${escapeHtml(uiT('btn_open_care', 'Open care guide'))}
-            </button>
-        </div>
-
-        <div class="progressive-section">${extraDetailsHTML}</div>
-
-        <div class="progressive-section accordion mt-3" id="compactCareAccordion">
-            <div class="accordion-item">
-                <h2 class="accordion-header" id="headingCareGuide">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCareGuide" aria-expanded="false" aria-controls="collapseCareGuide">
-                        <i class="fas fa-notes-medical me-2"></i>${escapeHtml(uiT('lbl_care_guide', 'Care Guide'))}
-                    </button>
-                </h2>
-                <div id="collapseCareGuide" class="accordion-collapse collapse" aria-labelledby="headingCareGuide" data-bs-parent="#compactCareAccordion">
-                    <div class="accordion-body">
-                        ${careGuideHTML}
+        <div class="tab-content" id="resultMainTabContent">
+            <div class="tab-pane fade show active" id="res-summary-pane" role="tabpanel" aria-labelledby="res-summary-tab" tabindex="0">
+                ${uncertainMode ? `
+                    <div class="progressive-section uncertain-card mb-3">
+                        <div class="uncertain-title"><i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>${escapeHtml(uiT('lbl_manual_review', 'Needs manual review'))}</div>
+                        <div class="uncertain-text">${escapeHtml(uiT('msg_manual_review', 'Model confidence is low/uncertain. Upload 1-2 clearer images and verify before treatment decisions.'))}</div>
                     </div>
+                ` : ''}
+                ${aiHelpHTML}
+                <div class="progressive-section">
+                    ${overviewHTML}
+                </div>
+                <div class="progressive-section d-flex flex-wrap gap-2 mt-3">
+                    <button class="btn btn-sm btn-outline-success" type="button" onclick="jumpToCareSection()">
+                        <i class="fas fa-stethoscope me-1"></i>${escapeHtml(uiT('btn_open_care', 'Open care guide'))}
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" onclick="openMoreDetails()">
+                        <i class="fas fa-microscope me-1"></i>${escapeHtml(uiT('btn_open_details', 'Open details'))}
+                    </button>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="res-care-pane" role="tabpanel" aria-labelledby="res-care-tab" tabindex="0">
+                ${careGuideHTML}
+                ${careActionGridHTML}
+            </div>
+
+            <div class="tab-pane fade" id="res-telemetry-pane" role="tabpanel" aria-labelledby="res-telemetry-tab" tabindex="0">
+                ${telemetryHTML}
+                ${labDetailsGridHTML}
+                <div class="mt-3">
+                    <div class="trust-note">
+                        <i class="fas fa-circle-info me-1"></i>${escapeHtml(diseaseData.note || '')}
+                    </div>
+                    ${nextStepsHTML}
                 </div>
             </div>
         </div>
 
-        <div class="progressive-section mt-2">
-            <div class="trust-note">
-                <i class="fas fa-circle-info me-1"></i>${escapeHtml(diseaseData.note || '')}
-            </div>
-            ${nextStepsHTML}
+        <div class="text-center mt-3 pt-3 border-top">
+            <button class="btn btn-outline-success" onclick="resetUpload()">
+                <i class="fas fa-plus me-2"></i>
+                ${escapeHtml(uiT('btn_analyze_another', 'Analyze Another Image'))}
+            </button>
         </div>
 
         <div class="mobile-sticky-cta">
@@ -1866,26 +1903,16 @@ function createResultsHTML(result) {
 }
 
 function openMoreDetails() {
-    const detailsPanel = document.getElementById('collapseMoreDetails');
-    if (!detailsPanel) return;
-    const collapse = bootstrap.Collapse.getOrCreateInstance(detailsPanel, { toggle: false });
-    collapse.show();
-    setTimeout(() => {
-        detailsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 120);
+    const detailsTab = document.getElementById('res-telemetry-tab');
+    if (detailsTab && window.bootstrap?.Tab) {
+        window.bootstrap.Tab.getOrCreateInstance(detailsTab).show();
+    }
 }
 
 function jumpToCareSection() {
-    const carePanel = document.getElementById('collapseCareGuide');
-    if (carePanel) {
-        const collapse = bootstrap.Collapse.getOrCreateInstance(carePanel, { toggle: false });
-        collapse.show();
-    }
-    const careSection = document.getElementById('careSection');
-    if (careSection) {
-        setTimeout(() => {
-            careSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 120);
+    const careTab = document.getElementById('res-care-tab');
+    if (careTab && window.bootstrap?.Tab) {
+        window.bootstrap.Tab.getOrCreateInstance(careTab).show();
     }
 }
 
@@ -2105,8 +2132,13 @@ document.addEventListener('keydown', function (e) {
         document.getElementById('imageInput').click();
     }
 
-    // Escape to reset (only when an image or result is active)
+    // Escape to close AgriBot drawer first, else reset upload
     if (e.key === 'Escape') {
+        const assistantEl = document.getElementById('assistant');
+        if (assistantEl && assistantEl.classList.contains('assistant-drawer')) {
+            closeAgriBotDrawer(false);
+            return;
+        }
         const resultsVisible = !document.getElementById('results')?.classList.contains('d-none');
         const previewVisible = !document.getElementById('imagePreview')?.classList.contains('d-none');
         if (selectedImageFile || resultsVisible || previewVisible) {
@@ -2332,12 +2364,11 @@ function setupAgriBot() {
         });
     }
 
-    // Delegate click on "Ask AgriBot" inside prediction results
+    // Delegate click on "Ask AgriBot" inside prediction results -> open floating drawer
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('#askAgriBotBtn');
         if (!btn) return;
-        const assistant = document.getElementById('assistant');
-        if (assistant) assistant.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        openAgriBotDrawer();
         const diseaseKey = btn.getAttribute('data-disease') || '';
         const prompt = diseaseKey && diseaseKey !== 'Unknown___Needs_Review'
             ? `Tell me about ${diseaseKey.replace(/___/g, ' ').replace(/_/g, ' ')} treatment and prevention`
@@ -2435,8 +2466,7 @@ function setupDiseaseLibrary() {
             const btn = e.target.closest('.db-ask-btn');
             if (!btn) return;
             const dname = btn.getAttribute('data-disease-name') || '';
-            const assistant = document.getElementById('assistant');
-            if (assistant) assistant.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            openAgriBotDrawer();
             sendAgriBotMessage(dname, false);
         });
     }

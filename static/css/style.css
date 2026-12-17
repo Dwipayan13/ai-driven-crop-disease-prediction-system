@@ -887,11 +887,11 @@ section {
 
 .back-to-top {
     position: fixed;
-    right: 14px;
-    bottom: 14px;
-    z-index: 1050;
-    width: 46px;
-    height: 46px;
+    right: 22px;
+    bottom: 82px;
+    z-index: 1044;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     padding: 0;
     display: none;
@@ -1445,4 +1445,188 @@ body.high-contrast .chat-bubble-user {
     background: #004d1a !important;
     color: #ffffff !important;
     border: 2px solid #000000 !important;
+}
+
+/* Modern Workspace Tabs, Compact Header, Tabbed Results & Floating AgriBot Drawer */
+.workspace-main {
+    min-height: calc(100vh - 140px);
+}
+
+.workspace-pane-hidden {
+    display: none !important;
+}
+
+.workspace-nav-pills .nav-link {
+    border-radius: 999px;
+    padding: 0.42rem 0.9rem !important;
+    font-weight: 600;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.workspace-nav-pills .nav-link:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff !important;
+}
+
+.workspace-nav-pills .nav-link.active-nav {
+    background: rgba(255, 255, 255, 0.22);
+    text-decoration: none;
+}
+
+.compact-hero-strip {
+    background: linear-gradient(135deg, #198754 0%, #169c77 100%);
+    border-radius: 16px;
+    padding: 1rem 1.35rem;
+    box-shadow: 0 10px 26px rgba(25, 135, 84, 0.18);
+}
+
+.hero-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    white-space: nowrap;
+}
+
+.result-main-tabs {
+    background: #eef5f0;
+    border-radius: 12px;
+    padding: 0.35rem;
+    gap: 0.35rem;
+}
+
+.result-main-tabs .nav-link {
+    color: #214e34;
+    font-weight: 600;
+    font-size: 0.9rem;
+    border-radius: 9px;
+    padding: 0.45rem 0.95rem;
+    border: none;
+}
+
+.result-main-tabs .nav-link.active {
+    background: #198754;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(25, 135, 84, 0.25);
+}
+
+.agribot-fab {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1045;
+    border-radius: 999px;
+    padding: 0.68rem 1.2rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.agribot-fab:hover {
+    transform: translateY(-2px);
+}
+
+#assistant.assistant-drawer {
+    display: block !important;
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    top: auto;
+    width: min(460px, calc(100vw - 24px));
+    max-height: min(82vh, 680px);
+    padding: 0 !important;
+    background: transparent !important;
+    z-index: 1055;
+    animation: drawerSlideUp 0.2s ease-out;
+}
+
+@keyframes drawerSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+#assistant.assistant-drawer > .container,
+#assistant.assistant-drawer > .container > .row,
+#assistant.assistant-drawer > .container > .row > div {
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+}
+
+#assistant.assistant-drawer .agribot-card {
+    border: 1px solid rgba(25, 135, 84, 0.22) !important;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24) !important;
+}
+
+#assistant.assistant-drawer .card-header {
+    padding: 0.85rem 1rem;
+}
+
+#assistant.assistant-drawer .card-body {
+    padding: 0.9rem 1rem !important;
+}
+
+#assistant.assistant-drawer .chat-messages {
+    max-height: 300px;
+    min-height: 190px;
+}
+
+#assistant.assistant-drawer .drawer-hide-sub {
+    display: none;
+}
+
+#assistant.assistant-drawer .drawer-only-btn {
+    display: inline-flex !important;
+}
+
+body.high-contrast .compact-hero-strip,
+body.high-contrast .agribot-fab {
+    background: #003314 !important;
+    color: #ffffff !important;
+    border: 2px solid #000000 !important;
+}
+
+body.high-contrast .result-main-tabs {
+    background: #ffffff !important;
+    border: 2px solid #000000 !important;
+}
+
+body.high-contrast .result-main-tabs .nav-link.active {
+    background: #004d1a !important;
+    color: #ffffff !important;
+}
+
+body.high-contrast #assistant.assistant-drawer .agribot-card {
+    border: 3px solid #000000 !important;
+}
+
+@media (max-width: 576px) {
+    .agribot-fab {
+        right: 14px;
+        bottom: 14px;
+        padding: 0.6rem 1rem;
+        font-size: 0.9rem;
+    }
+
+    #assistant.assistant-drawer {
+        right: 10px;
+        left: 10px;
+        bottom: 10px;
+        width: auto;
+        max-height: 86vh;
+    }
 }
