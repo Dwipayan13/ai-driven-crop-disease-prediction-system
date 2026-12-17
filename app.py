@@ -4,6 +4,9 @@ from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
 import secrets
 import re
+import smtplib
+import time
+from email.message import EmailMessage
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 import io
@@ -51,8 +54,93 @@ app.secret_key = _load_or_create_secret_key()
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
-ADMIN_USERNAME = (os.environ.get('ADMIN_USERNAME') or 'admin').strip() or 'admin'
-ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD') or 'CropAdmin@2026'
+ADMIN_EMAIL = (os.environ.get('ADMIN_EMAIL') or 'debnathdwipayan04@gmail.com').strip().lower()
+
+
+def _load_dotenv_map():
+    env_map = {}
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+    if os.path.exists(env_path):
+        try:
+            with open(env_path, 'r', encoding='utf-8') as f:
+                for raw_line in f:
+                    line = raw_line.strip()
+                    if not line or line.startswith('#') or '=' not in line:
+                        continue
+                    k, v = line.split('=', 1)
+                    env_map[k.strip()] = v.strip().strip('"').strip("'")
+        except Exception:
+            pass
+    return env_map
+
+
+def _get_smtp_config():
+    dotenv = _load_dotenv_map()
+    smtp_json = {}
+    smtp_json_path = os.path.join('data', '.smtp_config.json')
+    if os.path.exists(smtp_json_path):
+        try:
+            with open(smtp_json_path, 'r', encoding='utf-8') as f:
+                smtp_json = json.load(f) or {}
+        except Exception:
+            smtp_json = {}
+
+    smtp_email = (
+        os.environ.get('SMTP_EMAIL')
+        or dotenv.get('SMTP_EMAIL')
+        or smtp_json.get('smtp_email')
+        or ADMIN_EMAIL
+    ).strip()
+    smtp_app_password = (
+        os.environ.get('SMTP_APP_PASSWORD')
+        or dotenv.get('SMTP_APP_PASSWORD')
+        or smtp_json.get('smtp_app_password')
+        or ''
+    ).replace(' ', '').strip()
+    return smtp_email, smtp_app_password
+
+
+def _mask_email(email_addr):
+    if '@' not in email_addr:
+        return email_addr
+    local, domain = email_addr.split('@', 1)
+    if len(local) <= 3:
+        masked_local = local[:1] + '***'
+    else:
+        masked_local = local[:3] + '***' + local[-2:]
+    return f'{masked_local}@{domain}'
+
+
+def _send_admin_otp_email(recipient_email, otp_code):
+    smtp_email, smtp_app_password = _get_smtp_config()
+    if not smtp_app_password:
+        raise RuntimeError('SMTP_APP_PASSWORD is not configured')
+
+    msg = EmailMessage()
+    msg['Subject'] = 'AI Crop Disease Predictor — Admin Verification Code'
+    msg['From'] = smtp_email
+    msg['To'] = recipient_email
+    msg.set_content(
+        f'Your Admin Verification Code is: {otp_code}\n\n'
+        'This code expires in 10 minutes. If you did not request this login, ignore this email.'
+    )
+    msg.add_alternative(
+        f'''
+        <div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #d1e7dd;border-radius:12px;">
+            <h2 style="color:#198754;margin-top:0;">AI Crop Disease Predictor</h2>
+            <p style="color:#212529;">Use this 6-digit verification code to sign in to your Admin Feedback dashboard:</p>
+            <div style="font-size:32px;font-weight:800;letter-spacing:6px;text-align:center;padding:16px;background:#f6fcf7;border:1px solid #badbcc;border-radius:10px;color:#146c43;margin:18px 0;">
+                {otp_code}
+            </div>
+            <p style="color:#6c757d;font-size:13px;margin-bottom:0;">Expires in 10 minutes. Do not share this code with anyone.</p>
+        </div>
+        ''',
+        subtype='html'
+    )
+
+    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=15) as server:
+        server.login(smtp_email, smtp_app_password)
+        server.send_message(msg)
 
 # Global variables for model and class names
 model = None
@@ -2991,26 +3079,41 @@ def _connect_feedback_db():
         )
     ''')
 
-    # Seed or sync Admin account from environment/default config
-    admin_row = conn.execute(
-        'SELECT id, password_hash FROM users WHERE username = ? COLLATE NOCASE',
-        (ADMIN_USERNAME,)
-    ).fetchone()
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS admin_otp_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL COLLATE NOCASE,
+            code_hash TEXT NOT NULL,
+            created_ts REAL NOT NULL,
+            expires_ts REAL NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            used INTEGER NOT NULL DEFAULT 0
+        )
+    ''')
+
+    # Ensure strictly Gmail-OTP Admin account exists and remove any password-based admin accounts
     now_iso = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+    conn.execute(
+        'DELETE FROM users WHERE role = "admin" AND username != ? COLLATE NOCASE',
+        (ADMIN_EMAIL,)
+    )
+    admin_row = conn.execute(
+        'SELECT id FROM users WHERE username = ? COLLATE NOCASE',
+        (ADMIN_EMAIL,)
+    ).fetchone()
     if admin_row is None:
         conn.execute(
             '''
             INSERT INTO users (username, display_name, password_hash, role, created_at)
-            VALUES (?, ?, ?, 'admin', ?)
+            VALUES (?, 'Site Admin', '!otp_only!', 'admin', ?)
             ''',
-            (ADMIN_USERNAME, 'Site Admin', generate_password_hash(ADMIN_PASSWORD), now_iso)
+            (ADMIN_EMAIL, now_iso)
         )
     else:
-        if os.environ.get('ADMIN_PASSWORD') and not check_password_hash(admin_row['password_hash'], ADMIN_PASSWORD):
-            conn.execute(
-                'UPDATE users SET password_hash = ?, role = "admin" WHERE id = ?',
-                (generate_password_hash(ADMIN_PASSWORD), admin_row['id'])
-            )
+        conn.execute(
+            'UPDATE users SET password_hash = "!otp_only!", role = "admin" WHERE id = ?',
+            (admin_row['id'],)
+        )
 
     # Backfill existing JSONL feedback once if SQLite table is empty
     existing_count = conn.execute('SELECT COUNT(*) FROM prediction_feedback').fetchone()[0]
@@ -3181,8 +3284,8 @@ def auth_register():
 
         if not _USERNAME_RE.match(username):
             return jsonify({'success': False, 'error': 'Username must be 3-32 characters (letters, numbers, _, ., -, @).'}), 400
-        if username.lower() == ADMIN_USERNAME.lower():
-            return jsonify({'success': False, 'error': 'That username is reserved.'}), 400
+        if username.lower() in ('admin', ADMIN_EMAIL.lower()):
+            return jsonify({'success': False, 'error': 'That username/email is reserved.'}), 400
         if len(password) < 4:
             return jsonify({'success': False, 'error': 'Password must be at least 4 characters.'}), 400
 
@@ -3220,6 +3323,9 @@ def auth_login():
         password = str(data.get('password') or '')
         mode = str(data.get('mode') or 'user').strip().lower()
 
+        if mode == 'admin' or username.lower() == ADMIN_EMAIL.lower():
+            return jsonify({'success': False, 'error': 'Admin must sign in using Gmail verification code.'}), 403
+
         if not username or not password:
             return jsonify({'success': False, 'error': 'Username and password are required.'}), 400
 
@@ -3230,17 +3336,141 @@ def auth_login():
                     (username,)
                 ).fetchone()
 
-        if row is None or not check_password_hash(row['password_hash'], password):
+        if row is None or row['role'] == 'admin' or not check_password_hash(row['password_hash'], password):
             return jsonify({'success': False, 'error': 'Invalid username or password.'}), 401
-
-        if mode == 'admin' and row['role'] != 'admin':
-            return jsonify({'success': False, 'error': 'This account does not have Admin privileges.'}), 403
 
         session.clear()
         session['user_id'] = int(row['id'])
         session['username'] = row['username']
         session['display_name'] = row['display_name']
-        session['user_role'] = row['role']
+        session['user_role'] = 'user'
+        return jsonify({'success': True, 'user': _get_current_session_user()})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/auth/admin/request-code', methods=['POST'])
+def admin_request_otp_code():
+    """Send a 6-digit verification code to the configured Admin Gmail."""
+    try:
+        data = request.get_json(silent=True) or {}
+        email = str(data.get('email') or '').strip().lower()
+        if not email or email != ADMIN_EMAIL:
+            return jsonify({'success': False, 'error': 'Only the authorized Admin Gmail can request a verification code.'}), 403
+
+        now_ts = time.time()
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                recent = conn.execute(
+                    'SELECT created_ts FROM admin_otp_codes WHERE email = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1',
+                    (email,)
+                ).fetchone()
+                if recent and (now_ts - float(recent['created_ts'])) < 30:
+                    wait_sec = int(30 - (now_ts - float(recent['created_ts']))) + 1
+                    return jsonify({'success': False, 'error': f'Please wait {wait_sec}s before requesting another code.'}), 429
+
+        _, smtp_app_password = _get_smtp_config()
+        if not smtp_app_password:
+            return jsonify({
+                'success': False,
+                'smtp_not_configured': True,
+                'error': 'Gmail SMTP_APP_PASSWORD is not configured on the server yet. Add your 16-character Google App Password to .env (SMTP_APP_PASSWORD=...) and restart the server.'
+            }), 503
+
+        otp_code = f'{secrets.randbelow(900000) + 100000}'
+        try:
+            _send_admin_otp_email(ADMIN_EMAIL, otp_code)
+        except Exception as mail_err:
+            return jsonify({
+                'success': False,
+                'error': f'Failed to send verification email via Gmail SMTP: {str(mail_err)}'
+            }), 502
+
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                conn.execute(
+                    'UPDATE admin_otp_codes SET used = 1 WHERE email = ? COLLATE NOCASE AND used = 0',
+                    (ADMIN_EMAIL,)
+                )
+                conn.execute(
+                    '''
+                    INSERT INTO admin_otp_codes (email, code_hash, created_ts, expires_ts, attempts, used)
+                    VALUES (?, ?, ?, ?, 0, 0)
+                    ''',
+                    (ADMIN_EMAIL, generate_password_hash(otp_code), now_ts, now_ts + 600.0)
+                )
+                conn.commit()
+
+        return jsonify({
+            'success': True,
+            'masked_email': _mask_email(ADMIN_EMAIL),
+            'message': f'6-digit verification code sent to {_mask_email(ADMIN_EMAIL)} (valid for 10 minutes).'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/auth/admin/verify-code', methods=['POST'])
+def admin_verify_otp_code():
+    """Verify the 6-digit Gmail OTP and establish an Admin session."""
+    try:
+        data = request.get_json(silent=True) or {}
+        email = str(data.get('email') or '').strip().lower()
+        code = str(data.get('code') or '').strip()
+
+        if email != ADMIN_EMAIL:
+            return jsonify({'success': False, 'error': 'Invalid Admin Gmail address.'}), 403
+        if not re.fullmatch(r'\d{6}', code):
+            return jsonify({'success': False, 'error': 'Please enter a valid 6-digit numeric code.'}), 400
+
+        now_ts = time.time()
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                otp_row = conn.execute(
+                    '''
+                    SELECT id, code_hash, expires_ts, attempts
+                    FROM admin_otp_codes
+                    WHERE email = ? COLLATE NOCASE AND used = 0
+                    ORDER BY id DESC LIMIT 1
+                    ''',
+                    (ADMIN_EMAIL,)
+                ).fetchone()
+
+                if otp_row is None:
+                    return jsonify({'success': False, 'error': 'No active verification code found. Please request a new code.'}), 401
+                if now_ts > float(otp_row['expires_ts']):
+                    conn.execute('UPDATE admin_otp_codes SET used = 1 WHERE id = ?', (otp_row['id'],))
+                    conn.commit()
+                    return jsonify({'success': False, 'error': 'Verification code expired. Please request a new code.'}), 401
+                if int(otp_row['attempts']) >= 5:
+                    conn.execute('UPDATE admin_otp_codes SET used = 1 WHERE id = ?', (otp_row['id'],))
+                    conn.commit()
+                    return jsonify({'success': False, 'error': 'Too many failed attempts. Please request a new code.'}), 429
+
+                if not check_password_hash(otp_row['code_hash'], code):
+                    new_attempts = int(otp_row['attempts']) + 1
+                    conn.execute(
+                        'UPDATE admin_otp_codes SET attempts = ?, used = ? WHERE id = ?',
+                        (new_attempts, 1 if new_attempts >= 5 else 0, otp_row['id'])
+                    )
+                    conn.commit()
+                    return jsonify({'success': False, 'error': 'Incorrect verification code.'}), 401
+
+                conn.execute('UPDATE admin_otp_codes SET used = 1 WHERE id = ?', (otp_row['id'],))
+                admin_user = conn.execute(
+                    'SELECT id, username, display_name, role FROM users WHERE username = ? COLLATE NOCASE',
+                    (ADMIN_EMAIL,)
+                ).fetchone()
+                conn.commit()
+
+        if admin_user is None:
+            return jsonify({'success': False, 'error': 'Admin account not initialized.'}), 500
+
+        session.clear()
+        session['user_id'] = int(admin_user['id'])
+        session['username'] = admin_user['username']
+        session['display_name'] = admin_user['display_name']
+        session['user_role'] = 'admin'
         return jsonify({'success': True, 'user': _get_current_session_user()})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
