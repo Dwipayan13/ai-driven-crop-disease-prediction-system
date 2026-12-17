@@ -1,5 +1,9 @@
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, session
 from flask_cors import CORS
+from functools import wraps
+from werkzeug.security import generate_password_hash, check_password_hash
+import secrets
+import re
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 import io
@@ -20,7 +24,35 @@ except (ImportError, ModuleNotFoundError):
     mobilenet_preprocess_input = tf.keras.applications.mobilenet_v2.preprocess_input
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, supports_credentials=True)
+
+
+def _load_or_create_secret_key():
+    env_key = (os.environ.get('SECRET_KEY') or '').strip()
+    if env_key:
+        return env_key
+    secret_path = os.path.join('data', '.flask_secret')
+    try:
+        os.makedirs('data', exist_ok=True)
+        if os.path.exists(secret_path):
+            with open(secret_path, 'r', encoding='utf-8') as f:
+                saved = f.read().strip()
+                if len(saved) >= 32:
+                    return saved
+        generated = secrets.token_hex(32)
+        with open(secret_path, 'w', encoding='utf-8') as f:
+            f.write(generated)
+        return generated
+    except Exception:
+        return secrets.token_hex(32)
+
+
+app.secret_key = _load_or_create_secret_key()
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+ADMIN_USERNAME = (os.environ.get('ADMIN_USERNAME') or 'admin').strip() or 'admin'
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD') or 'CropAdmin@2026'
 
 # Global variables for model and class names
 model = None
@@ -2892,7 +2924,9 @@ def predict():
         if image_saved:
             response['image_saved'] = image_saved
         
-        return jsonify(localize_prediction_response(response, lang))
+        localized_res = localize_prediction_response(response, lang)
+        _record_user_prediction_history(localized_res, requested_plant_type=plant_type)
+        return jsonify(localized_res)
     
     except Exception as e:
         return jsonify({'error': f'Server error: {str(e)}'}), 500
@@ -2901,6 +2935,7 @@ def predict():
 FEEDBACK_DB_PATH = os.path.join('data', 'feedback.db')
 FEEDBACK_JSONL_PATH = os.path.join('data', 'prediction_feedback.jsonl')
 _feedback_db_lock = threading.Lock()
+_USERNAME_RE = re.compile(r'^[A-Za-z0-9_.\-@]{3,32}$')
 
 
 def _connect_feedback_db():
@@ -2918,9 +2953,65 @@ def _connect_feedback_db():
             notes TEXT,
             confidence REAL,
             plant_type TEXT,
-            images_analyzed INTEGER DEFAULT 1
+            images_analyzed INTEGER DEFAULT 1,
+            submitted_by TEXT
         )
     ''')
+    cols = {r[1] for r in conn.execute('PRAGMA table_info(prediction_feedback)').fetchall()}
+    if 'submitted_by' not in cols:
+        conn.execute('ALTER TABLE prediction_feedback ADD COLUMN submitted_by TEXT')
+
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+            display_name TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'user',
+            created_at TEXT NOT NULL
+        )
+    ''')
+
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS user_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            entry_type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            prediction TEXT,
+            confidence REAL,
+            plant_type TEXT,
+            is_healthy INTEGER,
+            images_analyzed INTEGER DEFAULT 1,
+            search_query TEXT,
+            search_crop TEXT,
+            result_count INTEGER,
+            summary_json TEXT,
+            created_at TEXT NOT NULL
+        )
+    ''')
+
+    # Seed or sync Admin account from environment/default config
+    admin_row = conn.execute(
+        'SELECT id, password_hash FROM users WHERE username = ? COLLATE NOCASE',
+        (ADMIN_USERNAME,)
+    ).fetchone()
+    now_iso = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+    if admin_row is None:
+        conn.execute(
+            '''
+            INSERT INTO users (username, display_name, password_hash, role, created_at)
+            VALUES (?, ?, ?, 'admin', ?)
+            ''',
+            (ADMIN_USERNAME, 'Site Admin', generate_password_hash(ADMIN_PASSWORD), now_iso)
+        )
+    else:
+        if os.environ.get('ADMIN_PASSWORD') and not check_password_hash(admin_row['password_hash'], ADMIN_PASSWORD):
+            conn.execute(
+                'UPDATE users SET password_hash = ?, role = "admin" WHERE id = ?',
+                (generate_password_hash(ADMIN_PASSWORD), admin_row['id'])
+            )
+
     # Backfill existing JSONL feedback once if SQLite table is empty
     existing_count = conn.execute('SELECT COUNT(*) FROM prediction_feedback').fetchone()[0]
     if existing_count == 0 and os.path.exists(FEEDBACK_JSONL_PATH):
@@ -2938,11 +3029,11 @@ def _connect_feedback_db():
                     conn.execute(
                         '''
                         INSERT INTO prediction_feedback
-                        (created_at, prediction, display_name, is_correct, expected_label, notes, confidence, plant_type, images_analyzed)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        (created_at, prediction, display_name, is_correct, expected_label, notes, confidence, plant_type, images_analyzed, submitted_by)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ''',
                         (
-                            row.get('timestamp') or datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+                            row.get('timestamp') or now_iso,
                             pred,
                             row.get('display_name') or pred.replace('___', ' - ').replace('_', ' '),
                             1 if row.get('is_correct') else 0,
@@ -2951,12 +3042,314 @@ def _connect_feedback_db():
                             float(row.get('confidence') or 0.0),
                             row.get('plant_type'),
                             int(row.get('images_analyzed') or 1),
+                            row.get('submitted_by'),
                         )
                     )
         except Exception:
             pass
     conn.commit()
     return conn
+
+
+def _get_current_session_user():
+    uid = session.get('user_id')
+    if not uid:
+        return None
+    role = session.get('user_role') or 'user'
+    return {
+        'id': uid,
+        'username': session.get('username') or '',
+        'display_name': session.get('display_name') or session.get('username') or '',
+        'role': role,
+        'is_admin': role == 'admin',
+    }
+
+
+def _login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get('user_id'):
+            return jsonify({'success': False, 'error': 'Please sign in to view your history.'}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def _admin_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get('user_id') or session.get('user_role') != 'admin':
+            return jsonify({'success': False, 'error': 'Admin access required to view feedback.'}), 403
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def _record_user_prediction_history(localized_res, requested_plant_type=None):
+    """Persist prediction history cleanly when a user is signed in."""
+    uid = session.get('user_id')
+    if not uid or not isinstance(localized_res, dict):
+        return
+    try:
+        disease_info = localized_res.get('disease_info') or {}
+        title = str(disease_info.get('name') or localized_res.get('prediction') or 'Leaf Scan').strip()
+        compact_result = {
+            'prediction': localized_res.get('prediction'),
+            'confidence': localized_res.get('confidence'),
+            'is_healthy': localized_res.get('is_healthy'),
+            'is_uncertain': localized_res.get('is_uncertain'),
+            'disease_info': disease_info,
+            'image_quality': localized_res.get('image_quality'),
+            'leaf_health_summary': localized_res.get('leaf_health_summary'),
+            'top3_predictions': localized_res.get('top3_predictions'),
+            'top3_disease_info': localized_res.get('top3_disease_info'),
+            'differential_note': localized_res.get('differential_note'),
+            'images_analyzed': localized_res.get('images_analyzed', 1),
+            'plant_type': localized_res.get('plant_type') or requested_plant_type,
+            'method': localized_res.get('method'),
+            'tta_applied': localized_res.get('tta_applied'),
+        }
+        now_iso = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                conn.execute(
+                    '''
+                    INSERT INTO user_history
+                    (user_id, entry_type, title, prediction, confidence, plant_type, is_healthy, images_analyzed, summary_json, created_at)
+                    VALUES (?, 'prediction', ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (
+                        int(uid),
+                        title,
+                        localized_res.get('prediction'),
+                        float(localized_res.get('confidence') or 0.0),
+                        localized_res.get('plant_type') or requested_plant_type or disease_info.get('crop_type'),
+                        1 if localized_res.get('is_healthy') else 0,
+                        int(localized_res.get('images_analyzed') or 1),
+                        json.dumps(compact_result, ensure_ascii=False),
+                        now_iso,
+                    )
+                )
+                conn.commit()
+    except Exception:
+        pass
+
+
+def _record_user_search_history(query, crop, result_count):
+    """Persist database search history cleanly when a user is signed in."""
+    uid = session.get('user_id')
+    if not uid or (not query and not crop):
+        return
+    try:
+        parts = []
+        if query:
+            parts.append(f'"{query}"')
+        if crop:
+            parts.append(f'Crop: {crop}')
+        title = ' | '.join(parts)
+        now_iso = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                conn.execute(
+                    '''
+                    INSERT INTO user_history
+                    (user_id, entry_type, title, search_query, search_crop, result_count, created_at)
+                    VALUES (?, 'search', ?, ?, ?, ?, ?)
+                    ''',
+                    (int(uid), title, query or '', crop or '', int(result_count or 0), now_iso)
+                )
+                conn.commit()
+    except Exception:
+        pass
+
+
+@app.route('/api/auth/me', methods=['GET'])
+def auth_me():
+    user = _get_current_session_user()
+    return jsonify({
+        'success': True,
+        'authenticated': user is not None,
+        'user': user,
+    })
+
+
+@app.route('/api/auth/register', methods=['POST'])
+def auth_register():
+    try:
+        data = request.get_json(silent=True) or {}
+        username = str(data.get('username') or '').strip()
+        password = str(data.get('password') or '')
+        display_name = str(data.get('display_name') or username).strip()
+
+        if not _USERNAME_RE.match(username):
+            return jsonify({'success': False, 'error': 'Username must be 3-32 characters (letters, numbers, _, ., -, @).'}), 400
+        if username.lower() == ADMIN_USERNAME.lower():
+            return jsonify({'success': False, 'error': 'That username is reserved.'}), 400
+        if len(password) < 4:
+            return jsonify({'success': False, 'error': 'Password must be at least 4 characters.'}), 400
+
+        now_iso = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                exists = conn.execute('SELECT id FROM users WHERE username = ? COLLATE NOCASE', (username,)).fetchone()
+                if exists:
+                    return jsonify({'success': False, 'error': 'Username is already registered. Please sign in.'}), 409
+                cur = conn.execute(
+                    '''
+                    INSERT INTO users (username, display_name, password_hash, role, created_at)
+                    VALUES (?, ?, ?, 'user', ?)
+                    ''',
+                    (username, display_name or username, generate_password_hash(password), now_iso)
+                )
+                conn.commit()
+                uid = cur.lastrowid
+
+        session.clear()
+        session['user_id'] = int(uid)
+        session['username'] = username
+        session['display_name'] = display_name or username
+        session['user_role'] = 'user'
+        return jsonify({'success': True, 'user': _get_current_session_user()})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/auth/login', methods=['POST'])
+def auth_login():
+    try:
+        data = request.get_json(silent=True) or {}
+        username = str(data.get('username') or '').strip()
+        password = str(data.get('password') or '')
+        mode = str(data.get('mode') or 'user').strip().lower()
+
+        if not username or not password:
+            return jsonify({'success': False, 'error': 'Username and password are required.'}), 400
+
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                row = conn.execute(
+                    'SELECT id, username, display_name, password_hash, role FROM users WHERE username = ? COLLATE NOCASE',
+                    (username,)
+                ).fetchone()
+
+        if row is None or not check_password_hash(row['password_hash'], password):
+            return jsonify({'success': False, 'error': 'Invalid username or password.'}), 401
+
+        if mode == 'admin' and row['role'] != 'admin':
+            return jsonify({'success': False, 'error': 'This account does not have Admin privileges.'}), 403
+
+        session.clear()
+        session['user_id'] = int(row['id'])
+        session['username'] = row['username']
+        session['display_name'] = row['display_name']
+        session['user_role'] = row['role']
+        return jsonify({'success': True, 'user': _get_current_session_user()})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/auth/logout', methods=['POST'])
+def auth_logout():
+    session.clear()
+    return jsonify({'success': True})
+
+
+@app.route('/api/history', methods=['GET'])
+@_login_required
+def get_user_history():
+    try:
+        uid = int(session['user_id'])
+        entry_type = (request.args.get('type') or 'all').strip().lower()
+        try:
+            limit = min(max(int(request.args.get('limit') or 60), 1), 200)
+        except (TypeError, ValueError):
+            limit = 60
+
+        where_extra = ''
+        params = [uid]
+        if entry_type in ('prediction', 'search'):
+            where_extra = ' AND entry_type = ?'
+            params.append(entry_type)
+        params.append(limit)
+
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                rows = conn.execute(
+                    f'SELECT * FROM user_history WHERE user_id = ?{where_extra} ORDER BY id DESC LIMIT ?',
+                    tuple(params)
+                ).fetchall()
+                counts = conn.execute(
+                    '''
+                    SELECT
+                        COUNT(*) AS total,
+                        COALESCE(SUM(CASE WHEN entry_type = 'prediction' THEN 1 ELSE 0 END), 0) AS scans,
+                        COALESCE(SUM(CASE WHEN entry_type = 'search' THEN 1 ELSE 0 END), 0) AS searches
+                    FROM user_history WHERE user_id = ?
+                    ''',
+                    (uid,)
+                ).fetchone()
+
+        items = []
+        for r in rows:
+            summary_data = None
+            if r['summary_json']:
+                try:
+                    summary_data = json.loads(r['summary_json'])
+                except Exception:
+                    summary_data = None
+            items.append({
+                'id': r['id'],
+                'entry_type': r['entry_type'],
+                'title': r['title'],
+                'prediction': r['prediction'],
+                'confidence': float(r['confidence']) if r['confidence'] is not None else None,
+                'plant_type': r['plant_type'],
+                'is_healthy': bool(r['is_healthy']) if r['is_healthy'] is not None else None,
+                'images_analyzed': int(r['images_analyzed'] or 1),
+                'search_query': r['search_query'],
+                'search_crop': r['search_crop'],
+                'result_count': r['result_count'],
+                'result_data': summary_data,
+                'created_at': r['created_at'],
+            })
+
+        return jsonify({
+            'success': True,
+            'summary': {
+                'total': int(counts['total']) if counts else 0,
+                'scans': int(counts['scans']) if counts else 0,
+                'searches': int(counts['searches']) if counts else 0,
+            },
+            'items': items,
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/history/<int:item_id>', methods=['DELETE'])
+@_login_required
+def delete_user_history_item(item_id):
+    try:
+        uid = int(session['user_id'])
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                conn.execute('DELETE FROM user_history WHERE id = ? AND user_id = ?', (item_id, uid))
+                conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/history', methods=['DELETE'])
+@_login_required
+def clear_user_history():
+    try:
+        uid = int(session['user_id'])
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                conn.execute('DELETE FROM user_history WHERE user_id = ?', (uid,))
+                conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 def _get_feedback_summary(conn):
@@ -2993,12 +3386,13 @@ def _serialize_feedback_row(row):
         'confidence': float(row['confidence']) if row['confidence'] is not None else None,
         'plant_type': row['plant_type'],
         'images_analyzed': int(row['images_analyzed'] or 1),
+        'submitted_by': row['submitted_by'] if 'submitted_by' in row.keys() else None,
     }
 
 
 @app.route('/api/feedback', methods=['POST'])
 def submit_feedback():
-    """Store user feedback in SQLite and JSONL for tracking and retraining."""
+    """Store user feedback in SQLite and JSONL (anyone can submit; Admin views)."""
     try:
         data = request.get_json(silent=True) or {}
         prediction = str(data.get('prediction') or '').strip()
@@ -3010,6 +3404,7 @@ def submit_feedback():
         expected_label = str(data.get('expected_label') or '').strip() or None
         notes = str(data.get('notes') or '').strip() or None
         plant_type = str(data.get('plant_type') or '').strip() or None
+        submitted_by = session.get('username') or None
         try:
             confidence = float(data.get('confidence')) if data.get('confidence') is not None else None
         except (TypeError, ValueError):
@@ -3030,6 +3425,7 @@ def submit_feedback():
             'confidence': confidence,
             'plant_type': plant_type,
             'images_analyzed': images_analyzed,
+            'submitted_by': submitted_by,
         }
 
         with _feedback_db_lock:
@@ -3037,8 +3433,8 @@ def submit_feedback():
                 cur = conn.execute(
                     '''
                     INSERT INTO prediction_feedback
-                    (created_at, prediction, display_name, is_correct, expected_label, notes, confidence, plant_type, images_analyzed)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (created_at, prediction, display_name, is_correct, expected_label, notes, confidence, plant_type, images_analyzed, submitted_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ''',
                     (
                         now_iso,
@@ -3050,30 +3446,35 @@ def submit_feedback():
                         confidence,
                         plant_type,
                         images_analyzed,
+                        submitted_by,
                     )
                 )
                 conn.commit()
                 saved_row = conn.execute(
                     'SELECT * FROM prediction_feedback WHERE id = ?', (cur.lastrowid,)
                 ).fetchone()
-                summary = _get_feedback_summary(conn)
+                is_admin = session.get('user_role') == 'admin'
+                summary = _get_feedback_summary(conn) if is_admin else None
 
             with open(FEEDBACK_JSONL_PATH, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(payload, ensure_ascii=False) + '\n')
 
-        return jsonify({
+        resp_body = {
             'success': True,
             'message': 'Feedback saved',
-            'item': _serialize_feedback_row(saved_row) if saved_row else payload,
-            'summary': summary,
-        })
+        }
+        if session.get('user_role') == 'admin':
+            resp_body['item'] = _serialize_feedback_row(saved_row) if saved_row else payload
+            resp_body['summary'] = summary
+        return jsonify(resp_body)
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
 @app.route('/api/feedback', methods=['GET'])
+@_admin_required
 def list_feedback():
-    """Return stored feedback records and accuracy stats."""
+    """Admin-only: return stored feedback records and accuracy stats."""
     try:
         filter_mode = (request.args.get('filter') or 'all').strip().lower()
         try:
@@ -3105,8 +3506,9 @@ def list_feedback():
 
 
 @app.route('/api/feedback/<int:item_id>', methods=['DELETE'])
+@_admin_required
 def delete_feedback_item(item_id):
-    """Delete a stored feedback entry by ID."""
+    """Admin-only: delete a stored feedback entry by ID."""
     try:
         with _feedback_db_lock:
             with _connect_feedback_db() as conn:
@@ -3221,6 +3623,8 @@ def api_diseases_search():
             if '___' in k and not k.startswith('_')
         })
         trained_crops = sorted(crop_type_to_indices.keys()) if crop_type_to_indices else []
+        if request.args.get('track') == '1' and (query or crop):
+            _record_user_search_history(query, crop, len(items))
         return jsonify({
             'success': True,
             'count': len(items),
@@ -3394,7 +3798,9 @@ def analyze_image():
         if isinstance(intelligent_prediction, dict) and 'plant_type_warning' in intelligent_prediction:
             response['plant_type_warning'] = intelligent_prediction['plant_type_warning']
         
-        return jsonify(localize_prediction_response(response, lang))
+        localized_res = localize_prediction_response(response, lang)
+        _record_user_prediction_history(localized_res, requested_plant_type=plant_type)
+        return jsonify(localized_res)
     
     except Exception as e:
         return jsonify({'error': f'Server error: {str(e)}'}), 500

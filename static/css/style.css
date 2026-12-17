@@ -1493,31 +1493,31 @@ body.high-contrast .chat-bubble-user {
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
 }
 
-@media (min-width: 992px) and (max-width: 1340px) {
+@media (min-width: 992px) and (max-width: 1380px) {
     .app-navbar .navbar-brand {
-        font-size: 1.04rem;
-        margin-right: 0.5rem !important;
+        font-size: 1rem;
+        margin-right: 0.45rem !important;
     }
 
     .workspace-nav-pills .nav-link {
-        font-size: 0.85rem;
-        padding: 0.3rem 0.55rem !important;
+        font-size: 0.82rem;
+        padding: 0.28rem 0.5rem !important;
     }
 
     .nav-utility-bar {
-        gap: 0.38rem !important;
+        gap: 0.34rem !important;
     }
 
     .nav-utility-bar .lang-select {
-        min-width: 102px;
-        max-width: 112px;
-        font-size: 0.8rem;
-        padding-right: 1.5rem;
+        min-width: 96px;
+        max-width: 108px;
+        font-size: 0.78rem;
+        padding-right: 1.4rem;
     }
 
     .nav-utility-bar .a11y-toggle-btn {
-        font-size: 0.78rem;
-        padding: 0.28rem 0.55rem;
+        font-size: 0.76rem;
+        padding: 0.26rem 0.5rem;
     }
 }
 
@@ -1852,6 +1852,15 @@ body.high-contrast .result-main-tabs .nav-link.active {
     border: 1.5px dashed #dee2e6;
     border-radius: 12px;
     background: #f8faf9;
+}
+
+.feedback-log-item.fb-item-search {
+    border-left-color: #0d6efd;
+}
+
+.fb-badge-search {
+    background: #cfe2ff;
+    color: #084298;
 }
 
 body.high-contrast .feedback-card,

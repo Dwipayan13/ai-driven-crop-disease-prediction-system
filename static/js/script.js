@@ -79,6 +79,7 @@ function initializeApp() {
     setupAgriBot();
     setupDiseaseLibrary();
     setupFeedbackSystem();
+    setupAuthAndHistory();
 
     // Set up event listeners
     setupEventListeners();
@@ -1756,8 +1757,8 @@ function createResultsHTML(result) {
                     <i class="fas fa-clipboard-check text-success me-2" aria-hidden="true"></i>
                     <span>${escapeHtml(uiT('lbl_feedback_prompt', 'Was this diagnosis accurate?'))}</span>
                 </div>
-                <button type="button" class="btn btn-sm btn-link text-success fw-semibold p-0 text-decoration-none open-feedback-log-btn">
-                    <i class="fas fa-history me-1" aria-hidden="true"></i>View Feedback Log &rarr;
+                <button type="button" class="btn btn-sm btn-link text-success fw-semibold p-0 text-decoration-none open-feedback-log-btn admin-feedback-inline-link ${currentUser && currentUser.is_admin ? '' : 'd-none'}">
+                    <i class="fas fa-shield-halved me-1" aria-hidden="true"></i>View Feedback Log &rarr;
                 </button>
             </div>
             <div class="feedback-btn-row d-flex flex-wrap align-items-center gap-2">
@@ -2092,13 +2093,22 @@ function showAlert(message, type = 'info') {
 }
 
 let currentFeedbackFilter = 'all';
+let currentUser = null;
+let currentHistoryFilter = 'all';
+let userHistoryCache = {};
 
 function updateFeedbackCountBadges(summary) {
     if (!summary) return;
+    const total = summary.total || 0;
     const headerBadge = document.getElementById('headerFeedbackCount');
     if (headerBadge) {
-        headerBadge.textContent = summary.total || 0;
-        headerBadge.classList.toggle('d-none', !summary.total);
+        headerBadge.textContent = total;
+        headerBadge.classList.toggle('d-none', !total);
+    }
+    const navBadge = document.getElementById('navFeedbackCount');
+    if (navBadge) {
+        navBadge.textContent = total;
+        navBadge.classList.toggle('d-none', !total);
     }
     const statTotal = document.getElementById('fbStatTotal');
     const statCorrect = document.getElementById('fbStatCorrect');
@@ -2172,6 +2182,7 @@ async function loadFeedbackLog(filterMode = currentFeedbackFilter) {
                             <span class="badge bg-light text-dark border">${escapeHtml(confPct)} conf</span>
                             ${item.plant_type ? `<span class="badge bg-success-subtle text-success border border-success-subtle">${escapeHtml(item.plant_type)}</span>` : ''}
                             ${Number(item.images_analyzed) > 1 ? `<span class="badge bg-info-subtle text-dark border">${escapeHtml(item.images_analyzed)} imgs</span>` : ''}
+                            ${item.submitted_by ? `<span class="badge bg-secondary-subtle text-secondary border"><i class="fas fa-user me-1" aria-hidden="true"></i>${escapeHtml(item.submitted_by)}</span>` : ''}
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-shrink-0">
                             <small class="text-body-secondary">${escapeHtml(formatFeedbackDate(item.created_at))}</small>
@@ -2199,6 +2210,10 @@ async function loadFeedbackLog(filterMode = currentFeedbackFilter) {
 }
 
 function openFeedbackLogModal() {
+    if (!currentUser || !currentUser.is_admin) {
+        openAuthModal('admin');
+        return;
+    }
     const modalEl = document.getElementById('feedbackLogModal');
     if (!modalEl || !window.bootstrap?.Modal) return;
     window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -2239,15 +2254,364 @@ function setupFeedbackSystem() {
     if (refreshBtn) {
         refreshBtn.addEventListener('click', () => loadFeedbackLog(currentFeedbackFilter));
     }
+}
 
-    fetch('/api/feedback?limit=1')
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
-            if (data && data.success && data.summary) {
-                updateFeedbackCountBadges(data.summary);
+function openAuthModal(defaultTab = 'signin') {
+    const errBox = document.getElementById('authErrorAlert');
+    if (errBox) errBox.classList.add('d-none');
+    const modalEl = document.getElementById('authModal');
+    if (!modalEl || !window.bootstrap?.Modal) return;
+    const tabMap = {
+        signin: 'auth-signin-tab',
+        register: 'auth-register-tab',
+        admin: 'auth-admin-tab'
+    };
+    const targetTabBtn = document.getElementById(tabMap[defaultTab] || 'auth-signin-tab');
+    if (targetTabBtn && window.bootstrap?.Tab) {
+        window.bootstrap.Tab.getOrCreateInstance(targetTabBtn).show();
+    }
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+function applyAuthUIState(user) {
+    currentUser = user || null;
+    const loginBtn = document.getElementById('navLoginBtn');
+    const userMenu = document.getElementById('navUserMenu');
+    const userBtn = document.getElementById('navUserBtn');
+    const userNameEl = document.getElementById('navUserName');
+    const userIcon = document.getElementById('navUserIcon');
+    const navAdminItem = document.getElementById('navAdminFeedbackItem');
+    const adminHeaderBtn = document.getElementById('openFeedbackLogHeaderBtn');
+    const historyHeaderBtn = document.getElementById('openUserHistoryHeaderBtn');
+
+    if (currentUser) {
+        if (loginBtn) loginBtn.classList.add('d-none');
+        if (userMenu) userMenu.classList.remove('d-none');
+        if (userNameEl) {
+            userNameEl.textContent = currentUser.is_admin ? `Admin (${currentUser.username})` : (currentUser.display_name || currentUser.username);
+        }
+        if (userIcon) {
+            userIcon.className = currentUser.is_admin ? 'fas fa-shield-halved me-1' : 'fas fa-user-check me-1';
+        }
+        if (userBtn) {
+            userBtn.classList.toggle('btn-warning', !currentUser.is_admin);
+            userBtn.classList.toggle('text-dark', !currentUser.is_admin);
+            userBtn.classList.toggle('btn-light', Boolean(currentUser.is_admin));
+            userBtn.classList.toggle('text-danger', Boolean(currentUser.is_admin));
+        }
+        if (navAdminItem) navAdminItem.classList.toggle('d-none', !currentUser.is_admin);
+        if (adminHeaderBtn) adminHeaderBtn.classList.toggle('d-none', !currentUser.is_admin);
+        if (historyHeaderBtn) historyHeaderBtn.classList.remove('d-none');
+
+        document.querySelectorAll('.admin-feedback-inline-link').forEach(el => {
+            el.classList.toggle('d-none', !currentUser.is_admin);
+        });
+
+        if (currentUser.is_admin) {
+            fetch('/api/feedback?limit=1')
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    if (data && data.success && data.summary) {
+                        updateFeedbackCountBadges(data.summary);
+                    }
+                })
+                .catch(() => {});
+        }
+    } else {
+        if (loginBtn) loginBtn.classList.remove('d-none');
+        if (userMenu) userMenu.classList.add('d-none');
+        if (navAdminItem) navAdminItem.classList.add('d-none');
+        if (adminHeaderBtn) adminHeaderBtn.classList.add('d-none');
+        if (historyHeaderBtn) historyHeaderBtn.classList.add('d-none');
+        document.querySelectorAll('.admin-feedback-inline-link').forEach(el => el.classList.add('d-none'));
+    }
+}
+
+async function refreshAuthState() {
+    try {
+        const resp = await fetch('/api/auth/me');
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+            applyAuthUIState(data.authenticated ? data.user : null);
+        }
+    } catch (_err) {
+        applyAuthUIState(null);
+    }
+}
+
+async function handleAuthSubmit(url, payload, formEl) {
+    const errBox = document.getElementById('authErrorAlert');
+    if (errBox) errBox.classList.add('d-none');
+    const submitBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+            applyAuthUIState(data.user);
+            const modalEl = document.getElementById('authModal');
+            if (modalEl && window.bootstrap?.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
             }
-        })
-        .catch(() => {});
+            if (formEl) formEl.reset();
+            showAlert(
+                data.user && data.user.is_admin
+                    ? 'Signed in as Admin. You can now review the Feedback Log.'
+                    : `Signed in as ${data.user?.display_name || data.user?.username || 'user'}. Your scans and searches will now be saved.`,
+                'success'
+            );
+        } else if (errBox) {
+            errBox.textContent = data.error || 'Authentication failed.';
+            errBox.classList.remove('d-none');
+        }
+    } catch (_err) {
+        if (errBox) {
+            errBox.textContent = 'Network error. Please try again.';
+            errBox.classList.remove('d-none');
+        }
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+}
+
+async function loadUserHistory(typeFilter = currentHistoryFilter) {
+    currentHistoryFilter = typeFilter || 'all';
+    const listEl = document.getElementById('userHistoryList');
+    if (listEl) {
+        listEl.innerHTML = '<div class="text-center text-body-secondary py-4"><i class="fas fa-spinner fa-spin me-2"></i>Loading your history...</div>';
+    }
+
+    try {
+        const resp = await fetch(`/api/history?type=${encodeURIComponent(currentHistoryFilter)}&limit=80`);
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+            if (listEl) listEl.innerHTML = '<div class="alert alert-warning mb-0">Please sign in to view your history.</div>';
+            return;
+        }
+
+        const sum = data.summary || {};
+        const totalEl = document.getElementById('histStatTotal');
+        const scansEl = document.getElementById('histStatScans');
+        const searchesEl = document.getElementById('histStatSearches');
+        if (totalEl) totalEl.textContent = sum.total ?? 0;
+        if (scansEl) scansEl.textContent = sum.scans ?? 0;
+        if (searchesEl) searchesEl.textContent = sum.searches ?? 0;
+
+        if (!listEl) return;
+        const items = Array.isArray(data.items) ? data.items : [];
+        userHistoryCache = {};
+        if (items.length === 0) {
+            listEl.innerHTML = `
+                <div class="fb-empty-state">
+                    <i class="fas fa-clock-rotate-left fa-2x text-secondary mb-2" aria-hidden="true"></i>
+                    <div class="fw-semibold">No saved activity yet</div>
+                    <div class="small text-body-secondary">Scan a leaf or search the Database while signed in to save your history here.</div>
+                </div>
+            `;
+            return;
+        }
+
+        listEl.innerHTML = items.map(item => {
+            userHistoryCache[String(item.id)] = item;
+            if (item.entry_type === 'search') {
+                return `
+                    <div class="feedback-log-item fb-item-search">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="fb-status-pill fb-badge-search">
+                                    <i class="fas fa-search me-1" aria-hidden="true"></i>Search
+                                </span>
+                                <strong class="fb-disease-name">${escapeHtml(item.title)}</strong>
+                                <span class="badge bg-light text-dark border">${escapeHtml(item.result_count ?? 0)} matches</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                <small class="text-body-secondary">${escapeHtml(formatFeedbackDate(item.created_at))}</small>
+                                <button type="button" class="btn btn-sm btn-link text-secondary p-0 hist-delete-btn" data-id="${item.id}" title="Delete entry" aria-label="Delete entry">
+                                    <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary hist-run-search-btn" data-id="${item.id}">
+                                <i class="fas fa-arrow-right me-1" aria-hidden="true"></i>Open Search in Database
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const confPct = item.confidence !== null && item.confidence !== undefined
+                ? `${Math.round(Number(item.confidence) * 100)}%`
+                : '—';
+            const statusClass = item.is_healthy ? 'fb-badge-correct' : 'fb-badge-incorrect';
+            const statusText = item.is_healthy ? 'Healthy' : 'Issue Detected';
+            return `
+                <div class="feedback-log-item ${item.is_healthy ? 'fb-item-correct' : 'fb-item-incorrect'}">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="fb-status-pill ${statusClass}">
+                                <i class="fas fa-leaf me-1" aria-hidden="true"></i>${statusText}
+                            </span>
+                            <strong class="fb-disease-name">${escapeHtml(item.title)}</strong>
+                            <span class="badge bg-light text-dark border">${escapeHtml(confPct)} conf</span>
+                            ${item.plant_type ? `<span class="badge bg-success-subtle text-success border border-success-subtle">${escapeHtml(item.plant_type)}</span>` : ''}
+                            ${Number(item.images_analyzed) > 1 ? `<span class="badge bg-info-subtle text-dark border">${escapeHtml(item.images_analyzed)} imgs</span>` : ''}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <small class="text-body-secondary">${escapeHtml(formatFeedbackDate(item.created_at))}</small>
+                            <button type="button" class="btn btn-sm btn-link text-secondary p-0 hist-delete-btn" data-id="${item.id}" title="Delete entry" aria-label="Delete entry">
+                                <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    ${item.result_data ? `
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-success hist-view-scan-btn" data-id="${item.id}">
+                                <i class="fas fa-eye me-1" aria-hidden="true"></i>View Full Result
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+    } catch (_err) {
+        if (listEl) listEl.innerHTML = '<div class="alert alert-warning mb-0">Network error loading history.</div>';
+    }
+}
+
+function openUserHistoryModal() {
+    if (!currentUser) {
+        openAuthModal('signin');
+        return;
+    }
+    const modalEl = document.getElementById('userHistoryModal');
+    if (!modalEl || !window.bootstrap?.Modal) return;
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    loadUserHistory(currentHistoryFilter);
+}
+
+function setupAuthAndHistory() {
+    const loginBtn = document.getElementById('navLoginBtn');
+    if (loginBtn) {
+        loginBtn.addEventListener('click', () => openAuthModal('signin'));
+    }
+
+    const userLoginForm = document.getElementById('userLoginForm');
+    if (userLoginForm) {
+        userLoginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            handleAuthSubmit('/api/auth/login', {
+                username: document.getElementById('loginUsername')?.value.trim() || '',
+                password: document.getElementById('loginPassword')?.value || '',
+                mode: 'user'
+            }, userLoginForm);
+        });
+    }
+
+    const userRegisterForm = document.getElementById('userRegisterForm');
+    if (userRegisterForm) {
+        userRegisterForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            handleAuthSubmit('/api/auth/register', {
+                username: document.getElementById('regUsername')?.value.trim() || '',
+                display_name: document.getElementById('regDisplayName')?.value.trim() || '',
+                password: document.getElementById('regPassword')?.value || ''
+            }, userRegisterForm);
+        });
+    }
+
+    const adminLoginForm = document.getElementById('adminLoginForm');
+    if (adminLoginForm) {
+        adminLoginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            handleAuthSubmit('/api/auth/login', {
+                username: document.getElementById('adminUsername')?.value.trim() || '',
+                password: document.getElementById('adminPassword')?.value || '',
+                mode: 'admin'
+            }, adminLoginForm);
+        });
+    }
+
+    const logoutBtn = document.getElementById('navLogoutBtn');
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+            applyAuthUIState(null);
+            showAlert('Signed out.', 'info');
+        });
+    }
+
+    const clearHistoryBtn = document.getElementById('clearUserHistoryBtn');
+    if (clearHistoryBtn) {
+        clearHistoryBtn.addEventListener('click', async () => {
+            const resp = await fetch('/api/history', { method: 'DELETE' }).catch(() => null);
+            if (resp && resp.ok) {
+                loadUserHistory(currentHistoryFilter);
+            }
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.open-user-history-btn')) {
+            openUserHistoryModal();
+            return;
+        }
+        const histFilterBtn = e.target.closest('.hist-filter-btn');
+        if (histFilterBtn) {
+            const typeVal = histFilterBtn.getAttribute('data-type') || 'all';
+            document.querySelectorAll('.hist-filter-btn').forEach(b => b.classList.remove('active'));
+            histFilterBtn.classList.add('active');
+            loadUserHistory(typeVal);
+            return;
+        }
+        const delHistBtn = e.target.closest('.hist-delete-btn');
+        if (delHistBtn) {
+            const id = delHistBtn.getAttribute('data-id');
+            if (!id) return;
+            fetch(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE' })
+                .then(r => r.ok ? loadUserHistory(currentHistoryFilter) : null)
+                .catch(() => {});
+            return;
+        }
+        const viewScanBtn = e.target.closest('.hist-view-scan-btn');
+        if (viewScanBtn) {
+            const item = userHistoryCache[viewScanBtn.getAttribute('data-id')];
+            if (item && item.result_data) {
+                const modalEl = document.getElementById('userHistoryModal');
+                if (modalEl && window.bootstrap?.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                }
+                lastAnalyzedImageSrc = null;
+                lastAnalyzedImageName = '';
+                switchWorkspace('predict', true);
+                displayResults(item.result_data);
+            }
+            return;
+        }
+        const runSearchBtn = e.target.closest('.hist-run-search-btn');
+        if (runSearchBtn) {
+            const item = userHistoryCache[runSearchBtn.getAttribute('data-id')];
+            if (item) {
+                const modalEl = document.getElementById('userHistoryModal');
+                if (modalEl && window.bootstrap?.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                }
+                switchWorkspace('library', true);
+                const inp = document.getElementById('dbSearchInput');
+                const cropSel = document.getElementById('dbCropSelect');
+                if (inp) inp.value = item.search_query || '';
+                if (cropSel) cropSel.value = item.search_crop || '';
+                searchDiseaseLibrary(item.search_query || '', item.search_crop || '', false);
+            }
+        }
+    });
+
+    refreshAuthState();
 }
 
 async function submitPredictionFeedback(opts) {
@@ -2710,7 +3074,7 @@ function setupAgriBot() {
     });
 }
 
-async function searchDiseaseLibrary(query = '', crop = '') {
+async function searchDiseaseLibrary(query = '', crop = '', trackSearch = false) {
     const grid = document.getElementById('dbResultsGrid');
     const meta = document.getElementById('dbResultsMeta');
     const cropSelect = document.getElementById('dbCropSelect');
@@ -2721,6 +3085,7 @@ async function searchDiseaseLibrary(query = '', crop = '') {
         const params = new URLSearchParams();
         if (query) params.set('q', query);
         if (crop) params.set('crop', crop);
+        if (trackSearch && (query || crop)) params.set('track', '1');
         params.set('language', activeLang);
         params.set('limit', '12');
 
@@ -2786,12 +3151,12 @@ function setupDiseaseLibrary() {
     if (form) {
         form.addEventListener('submit', (e) => {
             e.preventDefault();
-            searchDiseaseLibrary(input ? input.value.trim() : '', cropSelect ? cropSelect.value : '');
+            searchDiseaseLibrary(input ? input.value.trim() : '', cropSelect ? cropSelect.value : '', true);
         });
     }
     if (cropSelect) {
         cropSelect.addEventListener('change', () => {
-            searchDiseaseLibrary(input ? input.value.trim() : '', cropSelect.value);
+            searchDiseaseLibrary(input ? input.value.trim() : '', cropSelect.value, Boolean(cropSelect.value || (input && input.value.trim())));
         });
     }
     if (grid) {
