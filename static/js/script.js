@@ -531,46 +531,77 @@ function setupEventListeners() {
     });
 }
 
-let activeWorkspace = 'predict';
+let activeWorkspace = 'main';
 
 function switchWorkspace(targetName, updateHash = true) {
-    const normalized = targetName === 'home' ? 'predict' : targetName;
-    const validTabs = ['predict', 'assistant', 'library', 'about'];
-    const workspace = validTabs.includes(normalized) ? normalized : 'predict';
-    activeWorkspace = workspace;
-
-    closeAgriBotDrawer(true);
-
-    document.querySelectorAll('.workspace-pane').forEach(pane => {
-        const isTarget = pane.id === workspace;
-        pane.classList.toggle('workspace-pane-hidden', !isTarget);
-        if (isTarget && pane.id === 'assistant') {
-            pane.classList.remove('assistant-drawer');
-        }
-    });
-
-    document.querySelectorAll('.nav-link[data-workspace-tab], .nav-link[href^="#"]').forEach(link => {
-        const tabName = link.getAttribute('data-workspace-tab') || (link.getAttribute('href') || '').replace('#', '');
-        if (validTabs.includes(tabName)) {
-            link.classList.toggle('active-nav', tabName === workspace);
-        }
-    });
-
+    const raw = (targetName || 'home').trim();
+    const mainLanding = document.getElementById('mainLandingView');
+    const libraryEl = document.getElementById('library');
+    const assistantEl = document.getElementById('assistant');
     const fab = document.getElementById('agribotFab');
-    if (fab) {
-        fab.classList.toggle('d-none', workspace === 'assistant');
-    }
 
     const navCollapse = document.getElementById('navbarNav');
     if (navCollapse && navCollapse.classList.contains('show') && window.bootstrap?.Collapse) {
         window.bootstrap.Collapse.getOrCreateInstance(navCollapse, { toggle: false }).hide();
     }
 
-    if (updateHash && window.history && window.history.replaceState) {
-        window.history.replaceState(null, '', `#${workspace}`);
+    if (raw === 'assistant') {
+        activeWorkspace = 'assistant';
+        if (mainLanding) mainLanding.classList.add('workspace-pane-hidden');
+        if (libraryEl) libraryEl.classList.add('workspace-pane-hidden');
+        if (assistantEl) {
+            assistantEl.classList.remove('workspace-pane-hidden');
+            assistantEl.classList.remove('assistant-drawer');
+        }
+        if (fab) fab.classList.add('d-none');
+        updateActiveNavPill('assistant');
+        if (updateHash && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', '#assistant');
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
     }
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    closeAgriBotDrawer(true);
+
+    if (raw === 'library') {
+        activeWorkspace = 'library';
+        if (mainLanding) mainLanding.classList.add('workspace-pane-hidden');
+        if (libraryEl) libraryEl.classList.remove('workspace-pane-hidden');
+        if (fab) fab.classList.remove('d-none');
+        updateActiveNavPill('library');
+        if (updateHash && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', '#library');
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+    }
+
+    // Main page: Home + Predict + About together
+    activeWorkspace = 'main';
+    if (mainLanding) mainLanding.classList.remove('workspace-pane-hidden');
+    if (libraryEl) libraryEl.classList.add('workspace-pane-hidden');
+    if (fab) fab.classList.remove('d-none');
+
+    const sectionId = ['home', 'predict', 'about'].includes(raw) ? raw : 'home';
+    updateActiveNavPill(sectionId);
+    if (updateHash && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', `#${sectionId}`);
+    }
+
+    const targetEl = document.getElementById(sectionId);
+    if (sectionId === 'home') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function updateActiveNavPill(activeId) {
+    document.querySelectorAll('.navbar-nav .nav-link[href^="#"]').forEach(link => {
+        const hrefId = (link.getAttribute('href') || '').replace('#', '').trim();
+        link.classList.toggle('active-nav', hrefId === activeId);
+    });
 }
 
 function openAgriBotDrawer() {
@@ -612,11 +643,24 @@ function closeAgriBotDrawer(skipFocus = false) {
 }
 
 function setupWorkspaceTabs() {
+    const navAgriBotLink = document.getElementById('navAgriBotLink');
+    if (navAgriBotLink) {
+        navAgriBotLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            const navCollapse = document.getElementById('navbarNav');
+            if (navCollapse && navCollapse.classList.contains('show') && window.bootstrap?.Collapse) {
+                window.bootstrap.Collapse.getOrCreateInstance(navCollapse, { toggle: false }).hide();
+            }
+            openAgriBotDrawer();
+        });
+    }
+
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        if (anchor.id === 'navAgriBotLink') return;
         anchor.addEventListener('click', function (e) {
             const href = (this.getAttribute('href') || '').trim();
-            const targetName = (this.getAttribute('data-workspace-tab') || href.replace('#', '')).trim();
-            if (['home', 'predict', 'assistant', 'library', 'about'].includes(targetName)) {
+            const targetName = (this.getAttribute('data-view-target') || href.replace('#', '')).trim();
+            if (['home', 'predict', 'library', 'about', 'assistant'].includes(targetName)) {
                 e.preventDefault();
                 switchWorkspace(targetName, true);
             }
@@ -638,11 +682,24 @@ function setupWorkspaceTabs() {
         expandBtn.addEventListener('click', () => switchWorkspace('assistant', true));
     }
 
+    // Highlight Home / Predict / About cleanly while scrolling the main page
+    window.addEventListener('scroll', () => {
+        if (activeWorkspace !== 'main') return;
+        const sections = ['home', 'predict', 'about'].map(id => document.getElementById(id)).filter(Boolean);
+        let current = 'home';
+        for (const sec of sections) {
+            if (window.scrollY + 140 >= sec.offsetTop) {
+                current = sec.id;
+            }
+        }
+        updateActiveNavPill(current);
+    });
+
     const initialHash = (window.location.hash || '').replace('#', '').trim();
-    if (['predict', 'assistant', 'library', 'about'].includes(initialHash)) {
+    if (['predict', 'assistant', 'library', 'about', 'home'].includes(initialHash)) {
         switchWorkspace(initialHash, false);
     } else {
-        switchWorkspace('predict', false);
+        switchWorkspace('home', false);
     }
 
     window.addEventListener('hashchange', () => {
