@@ -78,6 +78,7 @@ function initializeApp() {
     setupLanguageControls();
     setupAgriBot();
     setupDiseaseLibrary();
+    setupFeedbackSystem();
 
     // Set up event listeners
     setupEventListeners();
@@ -444,9 +445,48 @@ function setupEventListeners() {
             const feedbackBtn = e.target.closest('.feedback-btn');
             if (feedbackBtn && !feedbackBtn.disabled) {
                 const isCorrect = feedbackBtn.dataset.correct === 'true';
-                const prediction = feedbackBtn.dataset.prediction || '';
-                const confidence = parseFloat(feedbackBtn.dataset.confidence || '0') || 0;
-                submitPredictionFeedback(isCorrect, prediction, confidence, feedbackBtn);
+                const bar = document.getElementById('feedbackBar');
+                const prediction = feedbackBtn.dataset.prediction || bar?.dataset.prediction || '';
+                const displayName = bar?.dataset.displayName || '';
+                const confidence = parseFloat(feedbackBtn.dataset.confidence || bar?.dataset.confidence || '0') || 0;
+                const imagesCount = parseInt(bar?.dataset.images || '1', 10) || 1;
+                if (isCorrect) {
+                    submitPredictionFeedback({
+                        isCorrect: true,
+                        prediction,
+                        displayName,
+                        confidence,
+                        imagesAnalyzed: imagesCount,
+                        clickedBtn: feedbackBtn
+                    });
+                } else {
+                    const tray = document.getElementById('feedbackCorrectionTray');
+                    if (tray) {
+                        tray.classList.remove('d-none');
+                        const inp = document.getElementById('feedbackExpectedInput');
+                        if (inp) inp.focus();
+                    }
+                }
+                return;
+            }
+            if (e.target.closest('#submitCorrectionBtn')) {
+                const bar = document.getElementById('feedbackBar');
+                const noBtn = bar ? bar.querySelector('.feedback-btn[data-correct="false"]') : null;
+                submitPredictionFeedback({
+                    isCorrect: false,
+                    prediction: bar?.dataset.prediction || '',
+                    displayName: bar?.dataset.displayName || '',
+                    confidence: parseFloat(bar?.dataset.confidence || '0') || 0,
+                    imagesAnalyzed: parseInt(bar?.dataset.images || '1', 10) || 1,
+                    expectedLabel: document.getElementById('feedbackExpectedInput')?.value.trim() || null,
+                    notes: document.getElementById('feedbackNotesInput')?.value.trim() || null,
+                    clickedBtn: noBtn
+                });
+                return;
+            }
+            if (e.target.closest('#cancelCorrectionBtn')) {
+                const tray = document.getElementById('feedbackCorrectionTray');
+                if (tray) tray.classList.add('d-none');
                 return;
             }
             const readBtn = e.target.closest('#readAloudBtn');
@@ -1710,14 +1750,43 @@ function createResultsHTML(result) {
     }
 
     const feedbackBar = `
-        <div class="text-center mt-3" id="feedbackBar">
-            <span class="me-2">${escapeHtml(uiT('lbl_feedback_prompt', 'Was this prediction correct?'))}</span>
-            <button type="button" class="btn btn-sm btn-outline-success me-2 feedback-btn" data-correct="true" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
-                <i class="fas fa-thumbs-up me-1"></i>${escapeHtml(uiT('btn_yes', 'Yes'))}
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-danger feedback-btn" data-correct="false" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
-                <i class="fas fa-thumbs-down me-1"></i>${escapeHtml(uiT('btn_no', 'No'))}
-            </button>
+        <div class="feedback-card mt-4" id="feedbackBar" data-prediction="${escapeHtml(safePrediction)}" data-display-name="${escapeHtml(rawDisplayTitle)}" data-confidence="${confidence || 0}" data-images="${Number(images_analyzed) || 1}">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="feedback-card-title">
+                    <i class="fas fa-clipboard-check text-success me-2" aria-hidden="true"></i>
+                    <span>${escapeHtml(uiT('lbl_feedback_prompt', 'Was this diagnosis accurate?'))}</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-link text-success fw-semibold p-0 text-decoration-none open-feedback-log-btn">
+                    <i class="fas fa-history me-1" aria-hidden="true"></i>View Feedback Log &rarr;
+                </button>
+            </div>
+            <div class="feedback-btn-row d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-fb-choice btn-fb-yes feedback-btn" data-correct="true" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
+                    <i class="fas fa-thumbs-up me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_yes', 'Yes, Accurate'))}
+                </button>
+                <button type="button" class="btn btn-sm btn-fb-choice btn-fb-no feedback-btn" data-correct="false" data-prediction="${escapeHtml(safePrediction)}" data-confidence="${confidence || 0}">
+                    <i class="fas fa-thumbs-down me-1" aria-hidden="true"></i>${escapeHtml(uiT('btn_no', 'No, Wrong'))}
+                </button>
+                <span id="feedbackSavedStatus" class="feedback-saved-pill d-none" role="status" aria-live="polite"></span>
+            </div>
+            <div id="feedbackCorrectionTray" class="feedback-correction-tray d-none mt-3">
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <label for="feedbackExpectedInput" class="form-label small fw-semibold mb-1">Actual disease or crop (optional)</label>
+                        <input type="text" id="feedbackExpectedInput" class="form-control form-control-sm" placeholder="e.g., Healthy Corn, Rice Brown Spot...">
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="feedbackNotesInput" class="form-label small fw-semibold mb-1">Quick note (optional)</label>
+                        <input type="text" id="feedbackNotesInput" class="form-control form-control-sm" placeholder="e.g., Blurry photo or mixed spots...">
+                    </div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" id="submitCorrectionBtn" class="btn btn-sm btn-danger">
+                        <i class="fas fa-check me-1" aria-hidden="true"></i>Save Correction
+                    </button>
+                    <button type="button" id="cancelCorrectionBtn" class="btn btn-sm btn-outline-secondary">Cancel</button>
+                </div>
+            </div>
         </div>
     `;
 
@@ -1891,8 +1960,6 @@ function createResultsHTML(result) {
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         ` : ''}
-
-        ${feedbackBar}
     `;
 
     return `
@@ -1944,6 +2011,7 @@ function createResultsHTML(result) {
                         <i class="fas fa-microscope me-1"></i>${escapeHtml(uiT('btn_open_details', 'Open details'))}
                     </button>
                 </div>
+                ${feedbackBar}
             </div>
 
             <div class="tab-pane fade" id="res-care-pane" role="tabpanel" aria-labelledby="res-care-tab" tabindex="0">
@@ -2023,9 +2091,182 @@ function showAlert(message, type = 'info') {
     }, 5000);
 }
 
-async function submitPredictionFeedback(isCorrect, prediction, confidence, clickedBtn = null) {
+let currentFeedbackFilter = 'all';
+
+function updateFeedbackCountBadges(summary) {
+    if (!summary) return;
+    const headerBadge = document.getElementById('headerFeedbackCount');
+    if (headerBadge) {
+        headerBadge.textContent = summary.total || 0;
+        headerBadge.classList.toggle('d-none', !summary.total);
+    }
+    const statTotal = document.getElementById('fbStatTotal');
+    const statCorrect = document.getElementById('fbStatCorrect');
+    const statIncorrect = document.getElementById('fbStatIncorrect');
+    const statAcc = document.getElementById('fbStatAccuracy');
+    if (statTotal) statTotal.textContent = summary.total ?? 0;
+    if (statCorrect) statCorrect.textContent = summary.correct ?? 0;
+    if (statIncorrect) statIncorrect.textContent = summary.incorrect ?? 0;
+    if (statAcc) {
+        statAcc.textContent = summary.accuracy_percent !== null && summary.accuracy_percent !== undefined
+            ? `${summary.accuracy_percent}%`
+            : '—';
+    }
+}
+
+function formatFeedbackDate(isoStr) {
+    if (!isoStr) return '';
+    try {
+        const dt = new Date(isoStr);
+        return dt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (_e) {
+        return isoStr;
+    }
+}
+
+async function loadFeedbackLog(filterMode = currentFeedbackFilter) {
+    currentFeedbackFilter = filterMode || 'all';
+    const listEl = document.getElementById('feedbackLogList');
+    if (listEl) {
+        listEl.innerHTML = '<div class="text-center text-body-secondary py-4"><i class="fas fa-spinner fa-spin me-2"></i>Loading feedback...</div>';
+    }
+
+    try {
+        const resp = await fetch(`/api/feedback?filter=${encodeURIComponent(currentFeedbackFilter)}&limit=100`);
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+            if (listEl) listEl.innerHTML = '<div class="alert alert-warning mb-0">Could not load feedback history.</div>';
+            return;
+        }
+
+        updateFeedbackCountBadges(data.summary);
+
+        if (!listEl) return;
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (items.length === 0) {
+            listEl.innerHTML = `
+                <div class="fb-empty-state">
+                    <i class="fas fa-clipboard-list fa-2x text-secondary mb-2" aria-hidden="true"></i>
+                    <div class="fw-semibold">No feedback entries here yet</div>
+                    <div class="small text-body-secondary">Scan a leaf and click "Yes, Accurate" or "No, Wrong" to build your review log.</div>
+                </div>
+            `;
+            return;
+        }
+
+        listEl.innerHTML = items.map(item => {
+            const confPct = item.confidence !== null && item.confidence !== undefined
+                ? `${Math.round(Number(item.confidence) * 100)}%`
+                : '—';
+            const statusClass = item.is_correct ? 'fb-badge-correct' : 'fb-badge-incorrect';
+            const statusIcon = item.is_correct ? 'fa-check-circle' : 'fa-times-circle';
+            const statusText = item.is_correct ? 'Correct' : 'Incorrect';
+            return `
+                <div class="feedback-log-item ${item.is_correct ? 'fb-item-correct' : 'fb-item-incorrect'}">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="fb-status-pill ${statusClass}">
+                                <i class="fas ${statusIcon} me-1" aria-hidden="true"></i>${statusText}
+                            </span>
+                            <strong class="fb-disease-name">${escapeHtml(item.display_name || item.prediction)}</strong>
+                            <span class="badge bg-light text-dark border">${escapeHtml(confPct)} conf</span>
+                            ${item.plant_type ? `<span class="badge bg-success-subtle text-success border border-success-subtle">${escapeHtml(item.plant_type)}</span>` : ''}
+                            ${Number(item.images_analyzed) > 1 ? `<span class="badge bg-info-subtle text-dark border">${escapeHtml(item.images_analyzed)} imgs</span>` : ''}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <small class="text-body-secondary">${escapeHtml(formatFeedbackDate(item.created_at))}</small>
+                            <button type="button" class="btn btn-sm btn-link text-secondary p-0 fb-delete-btn" data-id="${item.id}" title="Delete feedback entry" aria-label="Delete feedback entry">
+                                <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    ${item.expected_label ? `
+                        <div class="fb-expected-box mt-2">
+                            <i class="fas fa-bullseye me-1" aria-hidden="true"></i><strong>Expected / Actual:</strong> ${escapeHtml(item.expected_label)}
+                        </div>
+                    ` : ''}
+                    ${item.notes ? `
+                        <div class="fb-notes-text mt-1">
+                            <i class="fas fa-sticky-note me-1" aria-hidden="true"></i>${escapeHtml(item.notes)}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+    } catch (_err) {
+        if (listEl) listEl.innerHTML = '<div class="alert alert-warning mb-0">Network error loading feedback history.</div>';
+    }
+}
+
+function openFeedbackLogModal() {
+    const modalEl = document.getElementById('feedbackLogModal');
+    if (!modalEl || !window.bootstrap?.Modal) return;
+    window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    loadFeedbackLog(currentFeedbackFilter);
+}
+
+function setupFeedbackSystem() {
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.open-feedback-log-btn')) {
+            openFeedbackLogModal();
+            return;
+        }
+        const filterBtn = e.target.closest('.fb-filter-btn');
+        if (filterBtn) {
+            const filter = filterBtn.getAttribute('data-filter') || 'all';
+            document.querySelectorAll('.fb-filter-btn').forEach(b => b.classList.remove('active'));
+            filterBtn.classList.add('active');
+            loadFeedbackLog(filter);
+            return;
+        }
+        const delBtn = e.target.closest('.fb-delete-btn');
+        if (delBtn) {
+            const id = delBtn.getAttribute('data-id');
+            if (!id) return;
+            fetch(`/api/feedback/${encodeURIComponent(id)}`, { method: 'DELETE' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        updateFeedbackCountBadges(data.summary);
+                        loadFeedbackLog(currentFeedbackFilter);
+                    }
+                })
+                .catch(() => {});
+        }
+    });
+
+    const refreshBtn = document.getElementById('refreshFeedbackLogBtn');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', () => loadFeedbackLog(currentFeedbackFilter));
+    }
+
+    fetch('/api/feedback?limit=1')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            if (data && data.success && data.summary) {
+                updateFeedbackCountBadges(data.summary);
+            }
+        })
+        .catch(() => {});
+}
+
+async function submitPredictionFeedback(opts) {
+    const {
+        isCorrect,
+        prediction,
+        displayName = '',
+        confidence = 0,
+        imagesAnalyzed = 1,
+        expectedLabel = null,
+        notes = null,
+        clickedBtn = null
+    } = opts || {};
+
     const feedbackButtons = document.querySelectorAll('#feedbackBar .feedback-btn');
+    const submitCorrBtn = document.getElementById('submitCorrectionBtn');
     feedbackButtons.forEach(b => { b.disabled = true; });
+    if (submitCorrBtn) submitCorrBtn.disabled = true;
+
     try {
         const knowPlantName = document.getElementById('knowPlantName');
         const plantTypeInput = document.getElementById('plantType');
@@ -2036,9 +2277,11 @@ async function submitPredictionFeedback(isCorrect, prediction, confidence, click
         const payload = {
             is_correct: !!isCorrect,
             prediction: prediction,
+            display_name: displayName || prediction,
             confidence: confidence,
-            expected_label: null,
-            notes: null,
+            images_analyzed: imagesAnalyzed,
+            expected_label: expectedLabel,
+            notes: notes,
             plant_type: plantType
         };
 
@@ -2050,16 +2293,31 @@ async function submitPredictionFeedback(isCorrect, prediction, confidence, click
         const data = await resp.json();
         if (resp.ok && data.success) {
             if (clickedBtn) {
-                clickedBtn.classList.remove('btn-outline-success', 'btn-outline-danger');
-                clickedBtn.classList.add(isCorrect ? 'btn-success' : 'btn-danger');
+                clickedBtn.classList.add(isCorrect ? 'is-selected-yes' : 'is-selected-no');
             }
-            showAlert('Thanks! Your feedback was saved.', 'success');
+            const tray = document.getElementById('feedbackCorrectionTray');
+            if (tray) tray.classList.add('d-none');
+
+            const statusEl = document.getElementById('feedbackSavedStatus');
+            if (statusEl) {
+                statusEl.className = `feedback-saved-pill ${isCorrect ? 'saved-yes' : 'saved-no'}`;
+                statusEl.innerHTML = isCorrect
+                    ? '<i class="fas fa-check-circle me-1"></i>Saved as Correct'
+                    : `<i class="fas fa-exclamation-circle me-1"></i>Saved as Incorrect${expectedLabel ? ` (${escapeHtml(expectedLabel)})` : ''}`;
+                statusEl.classList.remove('d-none');
+            }
+            if (data.summary) {
+                updateFeedbackCountBadges(data.summary);
+            }
+            showAlert('Feedback saved to your review log!', 'success');
         } else {
             feedbackButtons.forEach(b => { b.disabled = false; });
+            if (submitCorrBtn) submitCorrBtn.disabled = false;
             showAlert(data.error || 'Could not save feedback.', 'warning');
         }
     } catch (_err) {
         feedbackButtons.forEach(b => { b.disabled = false; });
+        if (submitCorrBtn) submitCorrBtn.disabled = false;
         showAlert('Could not send feedback (network error).', 'warning');
     }
 }

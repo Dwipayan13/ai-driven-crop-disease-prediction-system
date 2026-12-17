@@ -7,6 +7,7 @@ import cv2
 import tensorflow as tf
 import os
 import json
+import sqlite3
 import base64
 import tempfile
 import threading
@@ -2897,27 +2898,222 @@ def predict():
         return jsonify({'error': f'Server error: {str(e)}'}), 500
 
 
+FEEDBACK_DB_PATH = os.path.join('data', 'feedback.db')
+FEEDBACK_JSONL_PATH = os.path.join('data', 'prediction_feedback.jsonl')
+_feedback_db_lock = threading.Lock()
+
+
+def _connect_feedback_db():
+    os.makedirs('data', exist_ok=True)
+    conn = sqlite3.connect(FEEDBACK_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS prediction_feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT NOT NULL,
+            prediction TEXT NOT NULL,
+            display_name TEXT,
+            is_correct INTEGER NOT NULL,
+            expected_label TEXT,
+            notes TEXT,
+            confidence REAL,
+            plant_type TEXT,
+            images_analyzed INTEGER DEFAULT 1
+        )
+    ''')
+    # Backfill existing JSONL feedback once if SQLite table is empty
+    existing_count = conn.execute('SELECT COUNT(*) FROM prediction_feedback').fetchone()[0]
+    if existing_count == 0 and os.path.exists(FEEDBACK_JSONL_PATH):
+        try:
+            with open(FEEDBACK_JSONL_PATH, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except Exception:
+                        continue
+                    pred = str(row.get('prediction') or 'Unknown').strip()
+                    conn.execute(
+                        '''
+                        INSERT INTO prediction_feedback
+                        (created_at, prediction, display_name, is_correct, expected_label, notes, confidence, plant_type, images_analyzed)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ''',
+                        (
+                            row.get('timestamp') or datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+                            pred,
+                            row.get('display_name') or pred.replace('___', ' - ').replace('_', ' '),
+                            1 if row.get('is_correct') else 0,
+                            row.get('expected_label'),
+                            row.get('notes'),
+                            float(row.get('confidence') or 0.0),
+                            row.get('plant_type'),
+                            int(row.get('images_analyzed') or 1),
+                        )
+                    )
+        except Exception:
+            pass
+    conn.commit()
+    return conn
+
+
+def _get_feedback_summary(conn):
+    row = conn.execute(
+        '''
+        SELECT
+            COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END), 0) AS correct_count,
+            COALESCE(SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END), 0) AS incorrect_count
+        FROM prediction_feedback
+        '''
+    ).fetchone()
+    total = int(row['total']) if row else 0
+    correct = int(row['correct_count']) if row else 0
+    incorrect = int(row['incorrect_count']) if row else 0
+    acc = round((correct / total) * 100, 1) if total > 0 else None
+    return {
+        'total': total,
+        'correct': correct,
+        'incorrect': incorrect,
+        'accuracy_percent': acc,
+    }
+
+
+def _serialize_feedback_row(row):
+    return {
+        'id': row['id'],
+        'created_at': row['created_at'],
+        'prediction': row['prediction'],
+        'display_name': row['display_name'] or str(row['prediction']).replace('___', ' - ').replace('_', ' '),
+        'is_correct': bool(row['is_correct']),
+        'expected_label': row['expected_label'],
+        'notes': row['notes'],
+        'confidence': float(row['confidence']) if row['confidence'] is not None else None,
+        'plant_type': row['plant_type'],
+        'images_analyzed': int(row['images_analyzed'] or 1),
+    }
+
+
 @app.route('/api/feedback', methods=['POST'])
 def submit_feedback():
-    """Store user feedback for future retraining/data quality improvement."""
+    """Store user feedback in SQLite and JSONL for tracking and retraining."""
     try:
         data = request.get_json(silent=True) or {}
+        prediction = str(data.get('prediction') or '').strip()
+        if not prediction:
+            return jsonify({'success': False, 'error': 'Prediction label is required'}), 400
+
+        is_correct = bool(data.get('is_correct'))
+        display_name = str(data.get('display_name') or prediction.replace('___', ' - ').replace('_', ' ')).strip()
+        expected_label = str(data.get('expected_label') or '').strip() or None
+        notes = str(data.get('notes') or '').strip() or None
+        plant_type = str(data.get('plant_type') or '').strip() or None
+        try:
+            confidence = float(data.get('confidence')) if data.get('confidence') is not None else None
+        except (TypeError, ValueError):
+            confidence = None
+        try:
+            images_analyzed = max(1, int(data.get('images_analyzed') or 1))
+        except (TypeError, ValueError):
+            images_analyzed = 1
+
+        now_iso = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
         payload = {
-            'timestamp': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
-            'prediction': data.get('prediction'),
-            'is_correct': data.get('is_correct'),
-            'expected_label': data.get('expected_label'),
-            'notes': data.get('notes'),
-            'confidence': data.get('confidence'),
-            'plant_type': data.get('plant_type'),
+            'timestamp': now_iso,
+            'prediction': prediction,
+            'display_name': display_name,
+            'is_correct': is_correct,
+            'expected_label': expected_label,
+            'notes': notes,
+            'confidence': confidence,
+            'plant_type': plant_type,
+            'images_analyzed': images_analyzed,
         }
 
-        os.makedirs('data', exist_ok=True)
-        feedback_path = os.path.join('data', 'prediction_feedback.jsonl')
-        with open(feedback_path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(payload, ensure_ascii=False) + '\n')
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                cur = conn.execute(
+                    '''
+                    INSERT INTO prediction_feedback
+                    (created_at, prediction, display_name, is_correct, expected_label, notes, confidence, plant_type, images_analyzed)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (
+                        now_iso,
+                        prediction,
+                        display_name,
+                        1 if is_correct else 0,
+                        expected_label,
+                        notes,
+                        confidence,
+                        plant_type,
+                        images_analyzed,
+                    )
+                )
+                conn.commit()
+                saved_row = conn.execute(
+                    'SELECT * FROM prediction_feedback WHERE id = ?', (cur.lastrowid,)
+                ).fetchone()
+                summary = _get_feedback_summary(conn)
 
-        return jsonify({'success': True, 'message': 'Feedback saved'})
+            with open(FEEDBACK_JSONL_PATH, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(payload, ensure_ascii=False) + '\n')
+
+        return jsonify({
+            'success': True,
+            'message': 'Feedback saved',
+            'item': _serialize_feedback_row(saved_row) if saved_row else payload,
+            'summary': summary,
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/feedback', methods=['GET'])
+def list_feedback():
+    """Return stored feedback records and accuracy stats."""
+    try:
+        filter_mode = (request.args.get('filter') or 'all').strip().lower()
+        try:
+            limit = min(max(int(request.args.get('limit') or 50), 1), 200)
+        except (TypeError, ValueError):
+            limit = 50
+
+        where_sql = ''
+        if filter_mode == 'correct':
+            where_sql = 'WHERE is_correct = 1'
+        elif filter_mode == 'incorrect':
+            where_sql = 'WHERE is_correct = 0'
+
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                rows = conn.execute(
+                    f'SELECT * FROM prediction_feedback {where_sql} ORDER BY id DESC LIMIT ?',
+                    (limit,)
+                ).fetchall()
+                summary = _get_feedback_summary(conn)
+
+        return jsonify({
+            'success': True,
+            'summary': summary,
+            'items': [_serialize_feedback_row(r) for r in rows],
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/feedback/<int:item_id>', methods=['DELETE'])
+def delete_feedback_item(item_id):
+    """Delete a stored feedback entry by ID."""
+    try:
+        with _feedback_db_lock:
+            with _connect_feedback_db() as conn:
+                conn.execute('DELETE FROM prediction_feedback WHERE id = ?', (item_id,))
+                conn.commit()
+                summary = _get_feedback_summary(conn)
+        return jsonify({'success': True, 'summary': summary})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 

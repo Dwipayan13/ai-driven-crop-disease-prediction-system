@@ -13,6 +13,7 @@ data/validation/
 data/plantvillage dataset/
 data/uploads/
 data/*.jsonl
+data/*.db
 
 # Local runtime SQLite DB & model backups
 plant_diseases.db

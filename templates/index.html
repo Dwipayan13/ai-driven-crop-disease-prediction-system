@@ -6,7 +6,7 @@
     <title>AI Crop Disease Predictor</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/style.css') }}?v=1.7" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}?v=1.8" rel="stylesheet">
 </head>
 <body>
     <a href="#predict" class="skip-to-content">Skip to disease predictor</a>
@@ -104,7 +104,14 @@
             <div class="row justify-content-center g-4 align-items-start" id="predictSplitRow">
                 <div class="col-lg-10 col-xl-8" id="predictCol">
                     <div class="card shadow-lg border-0">
-                        <div class="card-header bg-success text-white text-center">
+                        <div class="card-header bg-success text-white text-center position-relative">
+                            <div class="feedback-header-bar mb-2 mb-md-0">
+                                <button type="button" id="openFeedbackLogHeaderBtn" class="btn btn-sm btn-outline-light feedback-history-trigger open-feedback-log-btn">
+                                    <i class="fas fa-clipboard-check me-1" aria-hidden="true"></i>
+                                    <span data-i18n="btn_feedback_log">Feedback Log</span>
+                                    <span id="headerFeedbackCount" class="badge bg-white text-success ms-1 d-none">0</span>
+                                </button>
+                            </div>
                             <h2 id="predictHeading" class="h3 mb-0">
                                 <i class="fas fa-microscope me-2" aria-hidden="true"></i>
                                 <span data-i18n="predict_heading">Crop Disease Prediction</span>
@@ -496,9 +503,69 @@
         <i class="fas fa-arrow-up"></i>
     </button>
 
+    <!-- Prediction Feedback History Modal -->
+    <div class="modal fade" id="feedbackLogModal" tabindex="-1" aria-labelledby="feedbackLogModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content feedback-modal-content">
+                <div class="modal-header feedback-modal-header text-white">
+                    <div>
+                        <h2 class="h5 modal-title mb-0" id="feedbackLogModalLabel">
+                            <i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>Prediction Feedback &amp; Accuracy Log
+                        </h2>
+                        <small class="opacity-75">Saved locally in SQLite &amp; JSONL to track real-world prediction accuracy</small>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <div class="fb-stat-card">
+                                <div class="fb-stat-label">Total Reviews</div>
+                                <div class="fb-stat-value" id="fbStatTotal">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="fb-stat-card fb-stat-good">
+                                <div class="fb-stat-label">Correct</div>
+                                <div class="fb-stat-value" id="fbStatCorrect">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="fb-stat-card fb-stat-bad">
+                                <div class="fb-stat-label">Incorrect</div>
+                                <div class="fb-stat-value" id="fbStatIncorrect">0</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="fb-stat-card fb-stat-acc">
+                                <div class="fb-stat-label">Verified Accuracy</div>
+                                <div class="fb-stat-value" id="fbStatAccuracy">—</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="btn-group btn-group-sm feedback-filter-group" role="group" aria-label="Filter feedback entries">
+                            <button type="button" class="btn btn-success active fb-filter-btn" data-filter="all">All</button>
+                            <button type="button" class="btn btn-outline-success fb-filter-btn" data-filter="correct">Correct Only</button>
+                            <button type="button" class="btn btn-outline-danger fb-filter-btn" data-filter="incorrect">Incorrect Only</button>
+                        </div>
+                        <button type="button" id="refreshFeedbackLogBtn" class="btn btn-sm btn-outline-secondary">
+                            <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>Refresh
+                        </button>
+                    </div>
+
+                    <div id="feedbackLogList" class="feedback-log-list">
+                        <div class="text-center text-body-secondary py-4">Loading feedback history...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/i18n.js') }}?v=1.3"></script>
-    <script src="{{ url_for('static', filename='js/script.js') }}?v=2.0"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}?v=2.1"></script>
 </body>
 </html>
