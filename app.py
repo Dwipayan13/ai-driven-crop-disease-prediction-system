@@ -5,6 +5,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import secrets
 import re
 import smtplib
+import socket
+import ssl
 import time
 from email.message import EmailMessage
 import numpy as np
@@ -97,7 +99,63 @@ def _get_smtp_config():
         or smtp_json.get('smtp_app_password')
         or ''
     ).replace(' ', '').strip()
-    return smtp_email, smtp_app_password
+    gmail_webhook_url = (
+        os.environ.get('GMAIL_WEBHOOK_URL')
+        or dotenv.get('GMAIL_WEBHOOK_URL')
+        or smtp_json.get('gmail_webhook_url')
+        or ''
+    ).strip()
+    brevo_api_key = (
+        os.environ.get('BREVO_API_KEY')
+        or dotenv.get('BREVO_API_KEY')
+        or smtp_json.get('brevo_api_key')
+        or ''
+    ).strip()
+    resend_api_key = (
+        os.environ.get('RESEND_API_KEY')
+        or dotenv.get('RESEND_API_KEY')
+        or smtp_json.get('resend_api_key')
+        or ''
+    ).strip()
+    return {
+        'smtp_email': smtp_email,
+        'smtp_app_password': smtp_app_password,
+        'gmail_webhook_url': gmail_webhook_url,
+        'brevo_api_key': brevo_api_key,
+        'resend_api_key': resend_api_key,
+    }
+
+
+def _ipv4_connect(host, port, timeout):
+    infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+    last_err = None
+    for af, socktype, proto, _, sa in infos:
+        s = None
+        try:
+            s = socket.socket(af, socktype, proto)
+            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT and timeout is not None:
+                s.settimeout(timeout)
+            s.connect(sa)
+            return s
+        except OSError as err:
+            last_err = err
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
+    raise last_err or OSError(f'Could not connect via IPv4 to {host}:{port}')
+
+
+class _IPv4SMTP(smtplib.SMTP):
+    def _get_socket(self, host, port, timeout):
+        return _ipv4_connect(host, port, timeout)
+
+
+class _IPv4SMTP_SSL(smtplib.SMTP_SSL):
+    def _get_socket(self, host, port, timeout):
+        sock = _ipv4_connect(host, port, timeout)
+        return self.context.wrap_socket(sock, server_hostname=self._host or host)
 
 
 def _mask_email(email_addr):
@@ -112,35 +170,104 @@ def _mask_email(email_addr):
 
 
 def _send_admin_otp_email(recipient_email, otp_code):
-    smtp_email, smtp_app_password = _get_smtp_config()
+    cfg = _get_smtp_config()
+    smtp_email = cfg['smtp_email']
+    smtp_app_password = cfg['smtp_app_password']
+    subject = 'AI Crop Disease Predictor — Admin Verification Code'
+    plain_body = (
+        f'Your Admin Verification Code is: {otp_code}\n\n'
+        'This code expires in 10 minutes. If you did not request this login, ignore this email.'
+    )
+    html_body = (
+        '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #d1e7dd;border-radius:12px;">'
+        '<h2 style="color:#198754;margin-top:0;">AI Crop Disease Predictor</h2>'
+        '<p style="color:#212529;">Use this 6-digit verification code to sign in to your Admin Feedback dashboard:</p>'
+        f'<div style="font-size:32px;font-weight:800;letter-spacing:6px;text-align:center;padding:16px;background:#f6fcf7;border:1px solid #badbcc;border-radius:10px;color:#146c43;margin:18px 0;">{otp_code}</div>'
+        '<p style="color:#6c757d;font-size:13px;margin-bottom:0;">Expires in 10 minutes. Do not share this code with anyone.</p>'
+        '</div>'
+    )
+
+    # 1. HTTPS transports first (port 443 never blocked by cloud host SMTP firewalls)
+    if cfg['gmail_webhook_url']:
+        r = pyrequests.post(
+            cfg['gmail_webhook_url'],
+            json={
+                'to': recipient_email,
+                'subject': subject,
+                'text': plain_body,
+                'html': html_body,
+                'code': otp_code,
+            },
+            timeout=15
+        )
+        if r.ok:
+            return
+        raise RuntimeError(f'Gmail Webhook returned HTTP {r.status_code}')
+
+    if cfg['brevo_api_key']:
+        r = pyrequests.post(
+            'https://api.brevo.com/v3/smtp/email',
+            headers={'api-key': cfg['brevo_api_key'], 'Content-Type': 'application/json'},
+            json={
+                'sender': {'name': 'AI Crop Disease Predictor', 'email': smtp_email},
+                'to': [{'email': recipient_email}],
+                'subject': subject,
+                'textContent': plain_body,
+                'htmlContent': html_body,
+            },
+            timeout=15
+        )
+        if r.ok:
+            return
+        raise RuntimeError(f'Brevo API error ({r.status_code}): {r.text[:160]}')
+
+    if cfg['resend_api_key']:
+        r = pyrequests.post(
+            'https://api.resend.com/emails',
+            headers={'Authorization': f"Bearer {cfg['resend_api_key']}", 'Content-Type': 'application/json'},
+            json={
+                'from': 'AI Crop Disease Predictor <onboarding@resend.dev>',
+                'to': [recipient_email],
+                'subject': subject,
+                'text': plain_body,
+                'html': html_body,
+            },
+            timeout=15
+        )
+        if r.ok:
+            return
+        raise RuntimeError(f'Resend API error ({r.status_code}): {r.text[:160]}')
+
     if not smtp_app_password:
         raise RuntimeError('SMTP_APP_PASSWORD is not configured')
 
     msg = EmailMessage()
-    msg['Subject'] = 'AI Crop Disease Predictor — Admin Verification Code'
+    msg['Subject'] = subject
     msg['From'] = smtp_email
     msg['To'] = recipient_email
-    msg.set_content(
-        f'Your Admin Verification Code is: {otp_code}\n\n'
-        'This code expires in 10 minutes. If you did not request this login, ignore this email.'
-    )
-    msg.add_alternative(
-        f'''
-        <div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #d1e7dd;border-radius:12px;">
-            <h2 style="color:#198754;margin-top:0;">AI Crop Disease Predictor</h2>
-            <p style="color:#212529;">Use this 6-digit verification code to sign in to your Admin Feedback dashboard:</p>
-            <div style="font-size:32px;font-weight:800;letter-spacing:6px;text-align:center;padding:16px;background:#f6fcf7;border:1px solid #badbcc;border-radius:10px;color:#146c43;margin:18px 0;">
-                {otp_code}
-            </div>
-            <p style="color:#6c757d;font-size:13px;margin-bottom:0;">Expires in 10 minutes. Do not share this code with anyone.</p>
-        </div>
-        ''',
-        subtype='html'
-    )
+    msg.set_content(plain_body)
+    msg.add_alternative(html_body, subtype='html')
 
-    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=15) as server:
-        server.login(smtp_email, smtp_app_password)
-        server.send_message(msg)
+    # 2. Try Gmail SMTP over forced IPv4 (avoids IPv6 [Errno 101] in containers) across 587 STARTTLS and 465 SSL
+    last_smtp_err = None
+    for transport in ('starttls_587', 'ssl_465'):
+        try:
+            if transport == 'starttls_587':
+                with _IPv4SMTP('smtp.gmail.com', 587, timeout=12) as server:
+                    server.ehlo()
+                    server.starttls(context=ssl.create_default_context())
+                    server.ehlo()
+                    server.login(smtp_email, smtp_app_password)
+                    server.send_message(msg)
+                    return
+            else:
+                with _IPv4SMTP_SSL('smtp.gmail.com', 465, timeout=12) as server:
+                    server.login(smtp_email, smtp_app_password)
+                    server.send_message(msg)
+                    return
+        except Exception as err:
+            last_smtp_err = err
+    raise last_smtp_err
 
 # Global variables for model and class names
 model = None
@@ -3399,21 +3526,34 @@ def admin_request_otp_code():
                     wait_sec = int(30 - (now_ts - float(recent['created_ts']))) + 1
                     return jsonify({'success': False, 'error': f'Please wait {wait_sec}s before requesting another code.'}), 429
 
-        _, smtp_app_password = _get_smtp_config()
-        if not smtp_app_password:
+        email_cfg = _get_smtp_config()
+        has_transport = bool(
+            email_cfg['smtp_app_password']
+            or email_cfg['gmail_webhook_url']
+            or email_cfg['brevo_api_key']
+            or email_cfg['resend_api_key']
+        )
+        if not has_transport:
             return jsonify({
                 'success': False,
                 'smtp_not_configured': True,
-                'error': 'Gmail SMTP_APP_PASSWORD is not configured on the server yet. Add your 16-character Google App Password to .env (SMTP_APP_PASSWORD=...) and restart the server.'
+                'error': 'Gmail SMTP_APP_PASSWORD (or GMAIL_WEBHOOK_URL) is not configured on the server yet.'
             }), 503
 
         otp_code = f'{secrets.randbelow(900000) + 100000}'
         try:
             _send_admin_otp_email(ADMIN_EMAIL, otp_code)
         except Exception as mail_err:
+            err_str = str(mail_err)
+            if '101' in err_str or 'unreachable' in err_str.lower() or 'timed out' in err_str.lower():
+                return jsonify({
+                    'success': False,
+                    'smtp_blocked': True,
+                    'error': f'Cloud host blocked direct Gmail SMTP ({err_str}). Set GMAIL_WEBHOOK_URL (free Google Apps Script HTTPS sender) or RESEND_API_KEY in Railway Variables to send via HTTPS.'
+                }), 502
             return jsonify({
                 'success': False,
-                'error': f'Failed to send verification email via Gmail SMTP: {str(mail_err)}'
+                'error': f'Failed to send verification email via Gmail SMTP: {err_str}'
             }), 502
 
         with _feedback_db_lock:
