@@ -1436,12 +1436,17 @@ function displayInvalidImageCard(result) {
     if (typeof result.green_ratio === 'number') debugBits.push(`${uiT('lbl_green_coverage', 'Green coverage:')} ${(result.green_ratio * 100).toFixed(1)}%`);
     if (typeof result.face_count === 'number') debugBits.push(`${uiT('lbl_faces', 'Faces:')} ${result.face_count}`);
 
+    const reasonsList = Array.isArray(result.reasons) && result.reasons.length
+        ? `<ul class="mb-2 mt-1">${result.reasons.map(r => `<li><strong>${escapeHtml(r)}</strong></li>`).join('')}</ul>`
+        : '';
+
     predictionResult.innerHTML = `
         <div class="invalid-image-card progressive-section is-visible">
             <h5 class="invalid-image-title">
-                <i class="fas fa-image me-2"></i>${escapeHtml(uiT('lbl_invalid_leaf_title', 'Image is not a clear leaf'))}
+                <i class="fas fa-ban me-2"></i>${escapeHtml(uiT('lbl_invalid_leaf_title', 'Image Rejected — Not a Valid Leaf'))}
             </h5>
             <p class="mb-2">${escapeHtml(result.error || 'Please upload a clear leaf image for disease analysis.')}</p>
+            ${reasonsList}
             ${debugBits.length ? `<p class="invalid-image-metrics">${escapeHtml(debugBits.join(' | '))}</p>` : ''}
             <div class="invalid-image-guide mt-3">
                 <div class="fw-bold mb-1">${escapeHtml(uiT('lbl_quality_checklist', 'Use this quality checklist:'))}</div>

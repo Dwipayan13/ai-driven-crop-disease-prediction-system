@@ -1905,6 +1905,8 @@ def predict_disease(image, plant_type=None):
         indicators = analysis_result.get('health_indicators', {}) if isinstance(analysis_result, dict) else {}
         green_dom = float(indicators.get('green_dominance', 0.0))
         green_ratio = float(indicators.get('green_ratio', 0.0))
+        foliage_ratio = float(indicators.get('foliage_ratio', 0.0))
+        excess_green = float(indicators.get('excess_green', 0.0))
         edge_density = float(indicators.get('edge_density', 0.0))
         color_variance = float(indicators.get('color_variance', 0.0))
         brightness = float(indicators.get('brightness', 0.0))
@@ -1970,36 +1972,46 @@ def predict_disease(image, plant_type=None):
                 prediction_margin < UNKNOWN_MARGIN_THRESHOLD and best_crop_prob_val < 0.48
             )
 
-        # Leaf-validation model (local, no API):
-        # combines color coverage + texture + brightness + face rejection.
+        # Leaf-validation gate (local CV, never bypassed by closed-set CNN confidence):
+        # combines foliage HSV coverage + excess-green signal + texture + brightness + face rejection.
         leaf_score = 0
-        if green_dom >= 0.30:
+        if green_dom >= 0.335 and green_ratio >= 0.08:
             leaf_score += 1
-        if green_ratio >= 0.12:
+        if green_ratio >= 0.10 or (foliage_ratio >= 0.18 and excess_green >= 0.08):
             leaf_score += 1
-        if 0.01 <= edge_density <= 0.36:
+        if 0.008 <= edge_density <= 0.34:
             leaf_score += 1
-        if color_variance >= 1200:
+        if color_variance >= 900:
             leaf_score += 1
-        if 35 <= brightness <= 230:
+        if 32 <= brightness <= 235:
             leaf_score += 1
-        if contrast >= 15:
+        if contrast >= 14:
             leaf_score += 1
-        if brown_red_ratio <= 4.0:
+        if brown_red_ratio <= 3.6 and excess_green >= 0.06:
             leaf_score += 1
 
-        # Hard reject faces and completely flat/blank images; allow strongly diseased/dark foliage
-        # (e.g., Mango Anthracnose, Wheat rust, Rice blast on pale studio backgrounds) when visual structure matches.
-        if face_count > 0 or (color_variance < 150 and contrast < 8):
-            likely_leaf = False
-        else:
-            high_confidence_foliage = (
-                leaf_score >= 5
-                and color_variance >= 1200
-                and contrast >= 15
-                and (green_dom >= 0.30 or model_confidence >= 0.75)
+        non_leaf_reasons = []
+        if face_count > 0:
+            non_leaf_reasons.append(f"Detected {face_count} human face(s) instead of a plant leaf.")
+        if color_variance < 220 and contrast < 10:
+            non_leaf_reasons.append("Image appears blank, flat, or lacks visible leaf detail.")
+        if brightness < 28:
+            non_leaf_reasons.append("Image is too dark to detect plant leaf tissue.")
+        elif brightness > 242 and green_ratio < 0.08:
+            non_leaf_reasons.append("Image is mostly white/overexposed background without enough leaf area.")
+        if edge_density > 0.34 and green_ratio < 0.15:
+            non_leaf_reasons.append("Image contains dense sharp clutter/text/object edges instead of leaf texture.")
+        has_plant_foliage = (green_ratio >= 0.08) or (foliage_ratio >= 0.18 and excess_green >= 0.08)
+        if not has_plant_foliage:
+            non_leaf_reasons.append(
+                f"Insufficient leaf foliage detected (only {green_ratio * 100:.1f}% green leaf coverage found)."
             )
-            likely_leaf = ((leaf_score >= 4) and (green_ratio >= 0.10)) or high_confidence_foliage
+        if not non_leaf_reasons and leaf_score < 4:
+            non_leaf_reasons.append(
+                f"Visual color and texture score ({leaf_score}/7) does not match a clear plant leaf."
+            )
+
+        likely_leaf = len(non_leaf_reasons) == 0 and leaf_score >= 4
 
         # Debug information
         print("Analysis:")
@@ -2030,6 +2042,7 @@ def predict_disease(image, plant_type=None):
             'crop_type': detected_crop,
             'likely_leaf': bool(likely_leaf),
             'leaf_score': int(leaf_score),
+            'non_leaf_reasons': non_leaf_reasons,
             'health_analysis': {
                 'health_score': 0.5,  # neutral, since we don't have per-disease health labels
                 'is_healthy': 'healthy' in final_prediction.lower(),
@@ -2499,6 +2512,14 @@ def real_time_image_analysis(img_array, predicted_class, confidence):
     # Leaf-color coverage in HSV space (more robust than channel mean only)
     green_mask = cv2.inRange(hsv, np.array([25, 35, 35]), np.array([100, 255, 255]))
     green_ratio = float(np.mean(green_mask > 0))
+    foliage_mask = cv2.inRange(hsv, np.array([14, 28, 25]), np.array([98, 255, 255]))
+    foliage_ratio = float(np.mean(foliage_mask > 0))
+    exg_map = (
+        2.0 * img_array[:, :, 1].astype(np.float32)
+        - img_array[:, :, 0].astype(np.float32)
+        - img_array[:, :, 2].astype(np.float32)
+    )
+    excess_green = float(np.mean(exg_map > 10.0))
     
     # Texture analysis using edge detection
     gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
@@ -2524,6 +2545,8 @@ def real_time_image_analysis(img_array, predicted_class, confidence):
     health_indicators = {
         'green_dominance': green_dominance,
         'green_ratio': green_ratio,
+        'foliage_ratio': foliage_ratio,
+        'excess_green': excess_green,
         'brown_red_ratio': brown_red_ratio,
         'edge_density': edge_density,
         'color_variance': total_variance,
@@ -2722,8 +2745,15 @@ def _non_leaf_error_response(prediction_result, lang: str = 'en'):
     """Build standardized 400 response when an image fails the leaf validation gate."""
     analysis = prediction_result.get('real_time_analysis', {}) if isinstance(prediction_result, dict) else {}
     indicators = analysis.get('health_indicators', {}) if isinstance(analysis, dict) else {}
+    raw_reasons = prediction_result.get('non_leaf_reasons') if isinstance(prediction_result, dict) else None
+    reasons = [str(r) for r in (raw_reasons or []) if r]
+    if not reasons:
+        reasons = ['Uploaded image does not appear to be a clear plant leaf photo.']
+    localized_reasons = [_tr_text(r, lang) for r in reasons]
+    primary_msg = _tr_text('Image rejected (not a valid leaf): ', lang) + localized_reasons[0]
     return jsonify({
-        'error': _tr_text('Uploaded image does not appear to be a clear leaf image. Please upload a close leaf photo.', lang),
+        'error': primary_msg,
+        'reasons': localized_reasons,
         'code': 'NON_LEAF_IMAGE',
         'green_dominance': float(indicators.get('green_dominance', 0.0)),
         'green_ratio': float(indicators.get('green_ratio', 0.0)),
